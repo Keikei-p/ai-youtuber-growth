@@ -52,6 +52,26 @@ class ComfyUIClientTests(unittest.TestCase):
             startup_timeout=180,
         )
 
+    def test_ensure_comfyui_ready_rejects_remote_url(self) -> None:
+        from unittest.mock import Mock
+        fake = SimpleNamespace(
+            base_url="http://192.0.2.10:8188",
+            status=Mock(),
+        )
+        settings = SimpleNamespace(
+            studio_image_backend="comfyui",
+            comfyui_auto_start=True,
+            comfyui_root="C:/Existing/ComfyUI_windows_portable",
+            data_dir="C:/MiraiData",
+        )
+        with (
+            patch.object(image_generator, "settings", settings),
+            patch.object(image_generator, "_comfyui_client", return_value=fake),
+            self.assertRaisesRegex(RuntimeError, "COMFYUI_AUTOSTART_LOCAL_ONLY"),
+        ):
+            image_generator.ensure_comfyui_ready()
+        fake.status.assert_not_called()
+
     def test_ensure_comfyui_ready_rejects_non_comfyui_backend(self) -> None:
         settings = SimpleNamespace(studio_image_backend="auto")
         with patch.object(image_generator, "settings", settings):
