@@ -126,6 +126,7 @@ from studio.image_generator import (
     generate_background_image,
     generate_guest_image,
     generate_mirai_image,
+    ensure_comfyui_ready,
     studio_status,
 )
 from studio.video_generator import (
@@ -257,6 +258,44 @@ def _run_captured(label: str, func) -> dict:
             _current_job = ""
             _current_job_started_at = None
         _job_lock.release()
+
+
+def _run_three_video_offline_acceptance() -> dict:
+    """Create three real local videos without invoking any YouTube upload path."""
+    print("[LOCAL-ACCEPTANCE] YOUTUBE_UPLOAD=DISABLED")
+    results = run_generation(
+        render=True,
+        upload=False,
+        target_override=3,
+    )
+    report = []
+    for item in results:
+        output_raw = str(item.get("output_path") or "")
+        output = Path(output_raw) if output_raw else None
+        report.append({
+            "video_id": int(item.get("id") or 0),
+            "title": str(item.get("title") or ""),
+            "output_exists": bool(output and output.is_file()),
+            "quality_passed": item.get("quality_passed") is True,
+            "output_path": output_raw,
+        })
+    passed = (
+        len(report) == 3
+        and all(row["output_exists"] and row["quality_passed"] for row in report)
+    )
+    print(json.dumps({
+        "target": 3,
+        "generated": len(report),
+        "youtube_upload": False,
+        "videos": report,
+        "passed": passed,
+    }, ensure_ascii=False, indent=2))
+    if not passed:
+        raise RuntimeError(
+            "3本ローカル制作テスト未達: 3件すべてのMP4実在と品質PASSが必要です。"
+        )
+    print("THREE_VIDEO_LOCAL_ACCEPTANCE=PASS")
+    return {"passed": True, "videos": report}
 
 
 def _current_git_sha() -> str:
@@ -1567,12 +1606,13 @@ body.app-ready .grid>.card.app-active{display:block}
       <div id="queue" class="queue"></div>
       <div class="actions" style="margin-top:12px">
         <button class="primary" onclick="runAction('generate_one')">通常運転テスト：1本制作</button>
+        <button onclick="runThreeVideoOffline()">ローカル3本連続制作テスト（投稿なし）</button>
         <button class="primary" onclick="runPrivateTest()">通常運転フルテスト：YouTube非公開</button>
         <button onclick="runAction('prepare')">次の投稿枠を準備</button>
         <button onclick="runAction('due')">投稿時刻を確認</button>
       </div>
       <div class="small" style="margin-top:8px">
-        1本制作はYouTubeへ投稿しません。フルテストは制作→YouTube非公開投稿まで確認し、完成動画はPCにも残します。
+        1本／3本のローカル制作テストはYouTubeへ投稿せず、完成動画をPCへ保存します。3本テストは動画履歴へ3件追加し、GPUを連続使用します。フルテストだけがYouTube非公開投稿を行います。
       </div>
     </section>
 
@@ -1606,8 +1646,13 @@ body.app-ready .grid>.card.app-active{display:block}
     <section class="card full">
       <h2>AIスタジオ</h2>
       <div id="studioStatus" class="studio-status small"></div>
+      <div id="studioComfyuiStatus" class="studio-status small" style="margin:6px 0 10px"></div>
       <div class="actions" style="margin-bottom:12px">
+        <button class="primary" onclick="runAction('studio_comfyui_start')">ComfyUI・SDXLを起動／接続確認</button>
         <button id="studioInstallBtn" onclick="runAction('studio_install')">AIスタジオをPCへ導入</button>
+      </div>
+      <div class="small" style="margin:-4px 0 12px">
+        ComfyUIは既存のローカルPortable版とSDXLモデルを使用します。追加モデル・有料API・パッケージ導入は行いません。
       </div>
       <div class="row"><span>ゲスト画像を自動生成</span><button id="guestImageAutoBtn" onclick="toggleGuestImageAuto()"></button></div>
       <div class="row"><span>AI動画provider</span>
@@ -2124,8 +2169,16 @@ async function refresh(){
     const vram=state.gpu.memory_total_mb?(' / VRAM空き '+state.gpu.memory_free_mb+'MB / '+state.gpu.memory_total_mb+'MB'):'';
     const ollamaLoaded=(state.gpu.loaded_ollama_models||[]).length?(' / Ollama: '+state.gpu.loaded_ollama_models.join(', ')):' / Ollama VRAM解放済み';
     studioStatus.textContent='画像エンジン: '+backend+' / Diffusers '+(state.studio.diffusers_installed?'導入済み':'未導入')+' / '+gpu+' / '+cuda+vram+ollamaLoaded+' / Model: '+state.studio.model;
+    const comfy=state.studio.comfyui_status||{};
+    const comfyConfigured=state.studio.configured==='comfyui';
+    const comfyApi=state.studio.comfyui_available?'接続済み':'未接続';
+    const comfyModel=state.studio.comfyui_checkpoint_available?'SDXL確認済み':'SDXL未確認';
+    studioComfyuiStatus.textContent=comfyConfigured
+      ? 'ComfyUI API: '+comfyApi+' / '+comfyModel+' / '+(comfy.reason||'ローカル実行')+
+        (comfy.checkpoint?' / '+comfy.checkpoint:'')
+      : 'ComfyUI未選択 / 現在の設定: '+(state.studio.configured||'auto');
     const installing=state.current_job==='AIスタジオ導入';
-    studioInstallBtn.style.display=state.studio.diffusers_installed&&!installing?'none':'inline-block';
+    studioInstallBtn.style.display=(comfyConfigured||state.studio.diffusers_installed)&&!installing?'none':'inline-block';
     studioInstallBtn.disabled=installing;
     studioInstallBtn.textContent=installing?'AIスタジオ導入中…':'AIスタジオをPCへ導入';
     studioGuestSelect.innerHTML=state.guests.length?state.guests.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join(''):'<option value="">ゲストなし</option>';
@@ -2413,6 +2466,13 @@ async function resolveApproval(id,approve){
 }
 async function runStudioMirai(){
   const data=await api('/api/action',{action:'studio_mirai',expression:miraiExpression.value});
+  alert(data.message);
+  setTimeout(refresh,1000);
+}
+async function runThreeVideoOffline(){
+  const message='ローカルで動画を3本連続制作します。YouTube投稿は行いません。完成動画3件が履歴に追加され、GPUを連続使用します。開始しますか？';
+  if(!confirm(message)) return;
+  const data=await api('/api/action',{action:'generate_three_offline'});
   alert(data.message);
   setTimeout(refresh,1000);
 }
@@ -3158,6 +3218,13 @@ class Handler(BaseHTTPRequestHandler):
                         ensure_ascii=False,
                         indent=2,
                     ))
+                elif action == "studio_comfyui_start":
+                    label = "ComfyUI・SDXL起動／接続確認"
+                    func = lambda: print(json.dumps(
+                        ensure_comfyui_ready(),
+                        ensure_ascii=False,
+                        indent=2,
+                    ))
                 elif action == "studio_mirai":
                     expression = str(body.get("expression") or "normal")
                     label = f"ミライ画像生成({expression})"
@@ -3209,6 +3276,9 @@ class Handler(BaseHTTPRequestHandler):
                     def studio_runner():
                         result = _run_captured(label, func)
                         _append_log(result.get("message", ""))
+                        with _dashboard_cache_lock:
+                            _dashboard_cache.pop("studio", None)
+                            _dashboard_cache.pop("studio_assets", None)
 
                     threading.Thread(
                         target=studio_runner,
@@ -3235,6 +3305,10 @@ class Handler(BaseHTTPRequestHandler):
                             upload=False,
                             target_override=1,
                         ),
+                    ),
+                    "generate_three_offline": (
+                        "ローカル3本連続制作テスト（投稿なし）",
+                        _run_three_video_offline_acceptance,
                     ),
                     "guest": ("新ゲスト生成", create_guest_now),
                     "cleanup": ("投稿済みファイル掃除", run_cleanup_uploaded),
