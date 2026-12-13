@@ -1674,8 +1674,8 @@ body.app-ready .grid>.card.app-active{display:block}
         AI動画をONにするには、使用モデルの利用条件を確認して「確認済み」にチェックしてください。
       </div>
       <div class="small" style="margin:6px 0">
-        Google VeoはGemini Developer APIを使用します。APIキーはローカル.envのみで管理し、Gitへ保存しません。
-        <br>Google失敗時はミライ固定画像の自作軽量モーションへ自動フォールバックします。
+        Google Veoは有料APIです。費用安全ロックが有効な間は選択・実行できません。
+        <br>無料運用ではローカル生成とFFmpegモーションを使用し、有料APIのロック解除は行いません。
       </div>
       <div id="aiVideoStatus" class="small" style="margin:8px 0 12px"></div>
       <div class="actions" style="margin-top:12px">
@@ -2130,10 +2130,22 @@ async function refresh(){
     guestImageAutoBtn.className=state.guest_image_auto_enabled?'primary':'';
     aiVideoBtn.textContent=state.ai_video_enabled?'ON':'OFF';
     aiVideoBtn.className=state.ai_video_enabled?'primary':'';
-    if(document.activeElement!==aiVideoBackend){
-      aiVideoBackend.value=(state.ai_video||{}).backend||'google';
+    const av=state.ai_video||{};
+    const paidVeoLocked=Boolean(av.cost_safety_locked);
+    const googleVideoOption=aiVideoBackend.querySelector('option[value="google"]');
+    if(googleVideoOption){
+      googleVideoOption.disabled=paidVeoLocked;
+      googleVideoOption.textContent=paidVeoLocked
+        ? 'Google Veo 3.1（有料・費用ロック中）'
+        : 'Google Veo 3.1';
     }
-    const nativeVideoBackend=(state.ai_video||{}).backend==='native';
+    if(document.activeElement!==aiVideoBackend){
+      const selectedBackend=av.backend||'native';
+      aiVideoBackend.value=(paidVeoLocked&&selectedBackend==='google')
+        ? 'native'
+        : selectedBackend;
+    }
+    const nativeVideoBackend=av.backend==='native';
     aiVideoLicenseRow.style.display=nativeVideoBackend?'none':'flex';
     aiVideoHint.style.display=nativeVideoBackend?'none':'block';
     if(document.activeElement!==aiVideoLicenseConfirmed){
@@ -2149,8 +2161,9 @@ async function refresh(){
           ? '利用条件は確認済みですが、GEMINI_API_KEY / GOOGLE_API_KEY が未設定です。'
           : '利用条件確認済みです。AI動画ボタンでON/OFFできます。')
         : 'AI動画をONにするには、使用モデルの利用条件を確認して「確認済み」にチェックしてください。');
-    const av=state.ai_video||{};
-    if(av.backend==='google'){
+    if(av.backend==='google' && av.cost_safety_locked){
+      aiVideoStatus.textContent='AI動画: Google Veoは有料APIの費用ロック中 / 無料運用では実行しません';
+    }else if(av.backend==='google'){
       aiVideoStatus.textContent='AI動画: '+(av.available?'Google APIキー設定済み':'Google API未準備')+
         ' / '+escapeHtml(av.model||'Veo')+
         ' / '+escapeHtml(av.aspect_ratio||'9:16')+
@@ -2486,9 +2499,14 @@ async function runStudioBackground(){
 async function runStudioAiVideo(){
   const prompt=aiVideoPrompt.value.trim();
   if(!prompt){alert('AI動画の内容を入力してください');return;}
-  const googleVideo=(state.ai_video||{}).backend==='google';
-  if(googleVideo && !(state.ai_video||{}).available){
-    alert('Google Veo APIキーが未設定です。GEMINI_API_KEY または GOOGLE_API_KEY を.envへ設定してください。');
+  const av=state.ai_video||{};
+  const googleVideo=av.backend==='google';
+  if(googleVideo && av.cost_safety_locked){
+    alert('Google Veoは有料APIのため、現在の無料運用では利用できません。費用ロックを維持します。');
+    return;
+  }
+  if(googleVideo && !av.available){
+    alert(av.reason||'Google Veo APIが利用できません。');
     return;
   }
   const msg=googleVideo
