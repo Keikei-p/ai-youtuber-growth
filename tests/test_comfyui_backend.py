@@ -137,6 +137,61 @@ class ComfyUIClientTests(unittest.TestCase):
         self.assertEqual(result.size, (16, 16))
         self.assertEqual(post.call_count, 2)
 
+
+
+    def test_ensure_running_launches_existing_portable_with_lowvram(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        client = ComfyUIClient()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "python_embeded").mkdir()
+            (root / "ComfyUI" / "models" / "checkpoints").mkdir(parents=True)
+            (root / "python_embeded" / "python.exe").write_bytes(b"test")
+            (root / "ComfyUI" / "main.py").write_text("# existing", encoding="utf-8")
+            (root / "ComfyUI" / "models" / "checkpoints" / "sd_xl_base_1.0.safetensors").write_bytes(b"existing")
+            states = [
+                {"available": False, "checkpoint_available": False},
+                {"available": True, "checkpoint_available": True},
+            ]
+            class FakeProcess:
+                def poll(self):
+                    return None
+            with (
+                patch.object(client, "status", side_effect=states),
+                patch.object(client, "_port_open", return_value=False),
+                patch("studio.comfyui_client.subprocess.Popen", return_value=FakeProcess()) as popen,
+                patch("studio.comfyui_client.time.sleep"),
+            ):
+                result = client.ensure_running(
+                    root=root,
+                    log_dir=root / "logs",
+                    startup_timeout=30,
+                )
+            self.assertTrue(result["checkpoint_available"])
+            command = popen.call_args.args[0]
+            self.assertIn("--lowvram", command)
+            self.assertIn("--listen", command)
+            self.assertIn("127.0.0.1", command)
+            self.assertIn("--port", command)
+            self.assertNotIn("pip", " ".join(command).lower())
+
+    def test_ensure_running_rejects_remote_host_and_missing_install(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        remote = ComfyUIClient(base_url="http://192.0.2.10:8188")
+        with self.assertRaisesRegex(RuntimeError, "COMFYUI_AUTOSTART_LOCAL_ONLY"):
+            with patch.object(remote, "status", return_value={"available": False}):
+                remote.ensure_running(root=".")
+
+        local = ComfyUIClient()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(FileNotFoundError, "COMFYUI_PORTABLE_RUNTIME_NOT_FOUND"):
+                with patch.object(local, "status", return_value={"available": False}):
+                    local.ensure_running(root=Path(tmp))
+
     def test_missing_prompt_id_is_rejected(self) -> None:
         client = ComfyUIClient()
         preset = type(
