@@ -27,12 +27,15 @@ class FakeResponse:
 class ComfyUIClientTests(unittest.TestCase):
     def test_ensure_comfyui_ready_uses_existing_portable_without_installing(self) -> None:
         from unittest.mock import Mock
-        fake = SimpleNamespace(ensure_running=Mock(return_value={
-            "available": True,
-            "checkpoint_available": True,
-            "checkpoint": "sd_xl_base_1.0.safetensors",
-            "reason": "",
-        }))
+        fake = SimpleNamespace(
+            base_url="http://127.0.0.1:8188",
+            ensure_running=Mock(return_value={
+                "available": True,
+                "checkpoint_available": True,
+                "checkpoint": "sd_xl_base_1.0.safetensors",
+                "reason": "",
+            }),
+        )
         settings = SimpleNamespace(
             studio_image_backend="comfyui",
             comfyui_auto_start=True,
