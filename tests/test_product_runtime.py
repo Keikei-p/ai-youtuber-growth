@@ -41,6 +41,59 @@ class ProductRuntimeTests(unittest.TestCase):
         )
         return video_id
 
+    def test_three_video_local_acceptance_never_uploads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            videos = []
+            for index in range(1, 4):
+                output = Path(tmp) / f"video-{index}.mp4"
+                output.write_bytes(b"verified-test-video")
+                videos.append({
+                    "id": index,
+                    "title": f"Local acceptance {index}",
+                    "output_path": str(output),
+                    "quality_passed": True,
+                })
+
+            with patch.object(
+                webapp,
+                "run_generation",
+                return_value=videos,
+            ) as generate:
+                result = webapp._run_three_video_offline_acceptance()
+
+        generate.assert_called_once_with(
+            render=True,
+            upload=False,
+            target_override=3,
+        )
+        self.assertTrue(result["passed"])
+        self.assertEqual(len(result["videos"]), 3)
+
+    def test_three_video_local_acceptance_fails_closed_on_quality_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            videos = []
+            for index in range(1, 4):
+                output = Path(tmp) / f"video-{index}.mp4"
+                output.write_bytes(b"verified-test-video")
+                videos.append({
+                    "id": index,
+                    "title": f"Local acceptance {index}",
+                    "output_path": str(output),
+                    "quality_passed": index != 2,
+                })
+
+            with (
+                patch.object(webapp, "run_generation", return_value=videos) as generate,
+                self.assertRaisesRegex(RuntimeError, "3本ローカル制作テスト未達"),
+            ):
+                webapp._run_three_video_offline_acceptance()
+
+        generate.assert_called_once_with(
+            render=True,
+            upload=False,
+            target_override=3,
+        )
+
     def test_dashboard_heavy_block_is_cached(self) -> None:
         calls = []
 
