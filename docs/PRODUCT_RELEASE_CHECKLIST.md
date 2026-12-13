@@ -1,5 +1,18 @@
 # Mirai Production OS — 販売前チェックリスト
 
+## 0. Internal creator runtime (free/local acceptance)
+
+- [x] Local ComfyUI SDXL API client and existing-Portable lazy start
+- [x] Explicit ComfyUI / SDXL startup and connection action in the desktop dashboard
+- [x] AI Studio displays ComfyUI API and checkpoint readiness separately
+- [x] No paid video provider is required; local FFmpeg motion remains the fallback
+- [x] Three-video local acceptance action explicitly uses upload=false
+- [ ] Existing ComfyUI Portable + SDXL checkpoint real inference on the owner's PC
+- [ ] Three real MP4s pass technical and editorial quality gates on the owner's PC
+- [ ] Restart/reopen the packaged Windows app and verify settings persistence
+
+Internal beta acceptance does not mean commercial/store release approval. Public YouTube uploads remain a separate explicit action.
+
 ## 1. 製品品質
 - [ ] Windowsの新規PC環境でワンクリック導入テスト
 - [ ] 24時間以上の完全自動運転テスト
