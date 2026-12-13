@@ -217,7 +217,9 @@ jobs:
       - name: Build real Windows distributables
         shell: pwsh
         run: |
-          $version = (python -c "from product_core import PRODUCT_VERSION; print(PRODUCT_VERSION)").Trim()
+          $versionMatch = Select-String -Path product_core.py -Pattern '^PRODUCT_VERSION\s*=\s*"([^"]+)"'
+          if (-not $versionMatch) { throw "PRODUCT_VERSION is missing from product_core.py" }
+          $version = $versionMatch.Matches[0].Groups[1].Value
           if (-not $version) { throw "PRODUCT_VERSION is empty" }
           "MiraiProductVersion=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/build_release.ps1 -Version $version
