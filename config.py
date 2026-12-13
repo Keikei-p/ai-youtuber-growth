@@ -175,8 +175,19 @@ class Settings:
     guest_max_active: int = int(os.getenv("GUEST_MAX_ACTIVE", "6"))
     guest_image_enabled: bool = os.getenv("GUEST_IMAGE_ENABLED", "false").lower() == "true"
     sd_webui_url: str = os.getenv("SD_WEBUI_URL", "http://127.0.0.1:7860")
+    comfyui_url: str = os.getenv("COMFYUI_URL", "http://127.0.0.1:8188")
+    comfyui_checkpoint: str = os.getenv(
+        "COMFYUI_CHECKPOINT",
+        "sd_xl_base_1.0.safetensors",
+    )
+    comfyui_timeout_seconds: int = int(
+        os.getenv("COMFYUI_TIMEOUT_SECONDS", "600")
+    )
+    comfyui_poll_seconds: float = float(
+        os.getenv("COMFYUI_POLL_SECONDS", "1.0")
+    )
 
-    # AI Studio. auto は Diffusers を優先し、未導入時はWebUI互換APIへフォールバック。
+    # AI Studio. auto は Diffusers/WebUIを維持し、利用可能ならComfyUIも候補にする。
     studio_image_backend: str = os.getenv("STUDIO_IMAGE_BACKEND", "auto")
     studio_diffusers_model: str = os.getenv(
         "STUDIO_DIFFUSERS_MODEL",
