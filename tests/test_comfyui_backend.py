@@ -6,6 +6,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from types import SimpleNamespace
+
+from studio import image_generator
 from studio.comfyui_client import ComfyUIClient, build_sdxl_workflow
 
 
@@ -22,6 +25,39 @@ class FakeResponse:
 
 
 class ComfyUIClientTests(unittest.TestCase):
+    def test_ensure_comfyui_ready_uses_existing_portable_without_installing(self) -> None:
+        from unittest.mock import Mock
+        fake = SimpleNamespace(ensure_running=Mock(return_value={
+            "available": True,
+            "checkpoint_available": True,
+            "checkpoint": "sd_xl_base_1.0.safetensors",
+            "reason": "",
+        }))
+        settings = SimpleNamespace(
+            studio_image_backend="comfyui",
+            comfyui_auto_start=True,
+            comfyui_root="C:/Existing/ComfyUI_windows_portable",
+            data_dir="C:/MiraiData",
+        )
+        with (
+            patch.object(image_generator, "settings", settings),
+            patch.object(image_generator, "_comfyui_client", return_value=fake),
+        ):
+            result = image_generator.ensure_comfyui_ready()
+        self.assertTrue(result["available"])
+        self.assertTrue(result["checkpoint_available"])
+        fake.ensure_running.assert_called_once_with(
+            root="C:/Existing/ComfyUI_windows_portable",
+            log_dir=Path("C:/MiraiData") / "logs",
+            startup_timeout=180,
+        )
+
+    def test_ensure_comfyui_ready_rejects_non_comfyui_backend(self) -> None:
+        settings = SimpleNamespace(studio_image_backend="auto")
+        with patch.object(image_generator, "settings", settings):
+            with self.assertRaisesRegex(RuntimeError, "STUDIO_IMAGE_BACKEND"):
+                image_generator.ensure_comfyui_ready()
+
     def test_txt2img_workflow_uses_core_sdxl_nodes_and_preset(self) -> None:
         graph = build_sdxl_workflow(
             prompt="Mirai portrait",
