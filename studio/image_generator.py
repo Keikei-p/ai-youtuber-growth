@@ -86,6 +86,36 @@ def _comfyui_status(timeout: float = 1.5) -> dict:
     return _comfyui_client().status(timeout=timeout)
 
 
+def ensure_comfyui_ready() -> dict:
+    """Ensure the explicitly configured local ComfyUI + SDXL runtime is ready."""
+    configured = _configured_backend()
+    if configured != "comfyui":
+        raise RuntimeError(
+            "STUDIO_IMAGE_BACKEND must be 'comfyui' for the local SDXL runtime."
+        )
+    if not bool(getattr(settings, "comfyui_auto_start", True)):
+        raise RuntimeError(
+            "COMFYUI_AUTO_START is disabled; start the existing local runtime manually."
+        )
+    root = str(getattr(settings, "comfyui_root", "") or "").strip()
+    if not root:
+        raise RuntimeError(
+            "COMFYUI_ROOT is empty; set it to the existing ComfyUI Portable directory."
+        )
+    log_dir = Path(str(getattr(settings, "data_dir", "data"))) / "logs"
+    result = _comfyui_client().ensure_running(
+        root=root,
+        log_dir=log_dir,
+        startup_timeout=180,
+    )
+    if not result.get("available") or not result.get("checkpoint_available"):
+        raise RuntimeError(
+            "ComfyUI or the configured SDXL checkpoint is not ready: "
+            + str(result.get("reason") or "unknown")
+        )
+    return result
+
+
 def _diffusers_installed() -> bool:
     return bool(
         importlib.util.find_spec("torch")
