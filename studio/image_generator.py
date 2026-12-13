@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 from PIL import Image, ImageOps
@@ -93,9 +94,16 @@ def ensure_comfyui_ready() -> dict:
         raise RuntimeError(
             "STUDIO_IMAGE_BACKEND must be 'comfyui' for the local SDXL runtime."
         )
+    client = _comfyui_client()
+    host = str(urlparse(client.base_url).hostname or "").lower()
+    if host not in {"127.0.0.1", "localhost"}:
+        raise RuntimeError("COMFYUI_AUTOSTART_LOCAL_ONLY")
     if not bool(getattr(settings, "comfyui_auto_start", True)):
+        status = client.status(timeout=2.0)
+        if status.get("available") and status.get("checkpoint_available"):
+            return status
         raise RuntimeError(
-            "COMFYUI_AUTO_START is disabled; start the existing local runtime manually."
+            "COMFYUI_AUTO_START is disabled and the local API is not ready."
         )
     root = str(getattr(settings, "comfyui_root", "") or "").strip()
     if not root:
@@ -103,7 +111,7 @@ def ensure_comfyui_ready() -> dict:
             "COMFYUI_ROOT is empty; set it to the existing ComfyUI Portable directory."
         )
     log_dir = Path(str(getattr(settings, "data_dir", "data"))) / "logs"
-    result = _comfyui_client().ensure_running(
+    result = client.ensure_running(
         root=root,
         log_dir=log_dir,
         startup_timeout=180,
