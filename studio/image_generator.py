@@ -49,6 +49,7 @@ from studio.prompts import (
     build_guest_prompt,
     build_mirai_prompt,
 )
+from studio.comfyui_client import ComfyUIClient
 
 _PIPELINE = None
 _PIPELINE_MODEL = None
@@ -61,7 +62,28 @@ _BATCH_LOCAL = threading.local()
 def _configured_backend() -> str:
     value = getattr(settings, "studio_image_backend", "auto")
     value = str(value or "auto").strip().lower()
-    return value if value in {"auto", "diffusers", "webui", "native"} else "auto"
+    return value if value in {"auto", "diffusers", "webui", "comfyui", "native"} else "auto"
+
+
+def _comfyui_client() -> ComfyUIClient:
+    return ComfyUIClient(
+        base_url=getattr(settings, "comfyui_url", "http://127.0.0.1:8188"),
+        checkpoint=getattr(
+            settings,
+            "comfyui_checkpoint",
+            "sd_xl_base_1.0.safetensors",
+        ),
+        timeout_seconds=int(
+            getattr(settings, "comfyui_timeout_seconds", 600)
+        ),
+        poll_seconds=float(
+            getattr(settings, "comfyui_poll_seconds", 1.0)
+        ),
+    )
+
+
+def _comfyui_status(timeout: float = 1.5) -> dict:
+    return _comfyui_client().status(timeout=timeout)
 
 
 def _diffusers_installed() -> bool:
@@ -113,11 +135,25 @@ def studio_status() -> dict:
         or (configured == "auto" and not diffusers_ok)
         else False
     )
+    comfyui_state = None
+    if configured == "comfyui" or (
+        configured == "auto" and not diffusers_ok and not webui_ok
+    ):
+        comfyui_state = _comfyui_status()
+
     selected = None
     if configured == "diffusers":
         selected = "diffusers" if diffusers_ok else None
     elif configured == "webui":
         selected = "webui" if webui_ok else None
+    elif configured == "comfyui":
+        selected = (
+            "comfyui"
+            if comfyui_state
+            and comfyui_state.get("available")
+            and comfyui_state.get("checkpoint_available")
+            else None
+        )
     elif configured == "native":
         selected = "native" if native_ok else None
     else:
@@ -125,6 +161,12 @@ def studio_status() -> dict:
             selected = "diffusers"
         elif webui_ok:
             selected = "webui"
+        elif (
+            comfyui_state
+            and comfyui_state.get("available")
+            and comfyui_state.get("checkpoint_available")
+        ):
+            selected = "comfyui"
 
     return {
         "configured": configured,
@@ -132,6 +174,11 @@ def studio_status() -> dict:
         "available": bool(selected),
         "diffusers_installed": diffusers_ok,
         "webui_available": webui_ok,
+        "comfyui_available": bool(comfyui_state and comfyui_state.get("available")),
+        "comfyui_checkpoint_available": bool(
+            comfyui_state and comfyui_state.get("checkpoint_available")
+        ),
+        "comfyui_status": comfyui_state,
         "native_available": native_ok,
         "native_status": native_state,
         "torch_version": torch_version,
@@ -168,6 +215,15 @@ def _resolve_backend() -> str:
         )
     if status["configured"] == "webui":
         raise RuntimeError("WebUI互換画像生成APIへ接続できません。")
+    if status["configured"] == "comfyui":
+        comfy = status.get("comfyui_status") or {}
+        if not comfy.get("available"):
+            raise RuntimeError("ComfyUI APIへ接続できません。既存ComfyUI Portableを起動してください。")
+        if not comfy.get("checkpoint_available"):
+            raise RuntimeError(
+                "ComfyUIに指定SDXL checkpointがありません: "
+                + str(comfy.get("checkpoint") or "")
+            )
     if status["configured"] == "native":
         raise RuntimeError(
             "Mirai Native Image v0の学習済み重みがありません。"
@@ -446,6 +502,21 @@ def _generate_diffusers(
         )
 
 
+def _generate_comfyui(
+    prompt: str,
+    preset: ImagePreset,
+    *,
+    seed: int | None = None,
+) -> tuple[Image.Image, str]:
+    image = _comfyui_client().generate(
+        prompt,
+        negative_prompt=NEGATIVE_PROMPT,
+        preset=preset,
+        seed=seed,
+    )
+    return image, "comfyui-sdxl"
+
+
 def _generate_webui(
     prompt: str,
     preset: ImagePreset,
@@ -502,6 +573,8 @@ def _generate(
             # 単発生成だけ従来どおり終了時に退避する。
             if not _image_batch_active():
                 _park_pipeline()
+    if backend == "comfyui":
+        return _generate_comfyui(prompt, preset, seed=seed)
     return _generate_webui(prompt, preset, seed=seed), backend
 
 
@@ -580,6 +653,31 @@ def _generate_reference_webui(
         io.BytesIO(base64.b64decode(raw))
     ).convert("RGB")
     return image, "webui-reference"
+
+
+def _generate_reference_comfyui(
+    prompt: str,
+    preset: ImagePreset,
+    *,
+    seed: int | None = None,
+) -> tuple[Image.Image, str]:
+    path = _mirai_reference_path()
+    if path is None:
+        raise RuntimeError("ミライ基準画像が見つかりません。")
+    source = _reference_for_preset(path, preset)
+    strength = max(
+        0.15,
+        min(float(settings.mirai_reference_strength), 0.55),
+    )
+    image = _comfyui_client().generate(
+        prompt,
+        negative_prompt=NEGATIVE_PROMPT,
+        preset=preset,
+        seed=seed,
+        reference=source,
+        denoise=strength,
+    )
+    return image, "comfyui-sdxl-reference"
 
 
 def _generate_reference_diffusers(
@@ -680,6 +778,12 @@ def _generate_mirai_reference(
         return _generate(prompt, preset, seed=seed)
     if backend == "diffusers":
         return _generate_reference_diffusers(
+            prompt,
+            preset,
+            seed=seed,
+        )
+    if backend == "comfyui":
+        return _generate_reference_comfyui(
             prompt,
             preset,
             seed=seed,
@@ -797,6 +901,38 @@ def _refine_webui(
     ).convert("RGB")
 
 
+def _refine_comfyui(
+    image: Image.Image,
+    prompt: str,
+    *,
+    seed: int | None = None,
+) -> Image.Image:
+    settings_now = visual_runtime_settings()
+    width, height = _rounded_size(
+        image,
+        float(settings_now["highres_scale"]),
+    )
+    source = image.convert("RGB").resize(
+        (width, height),
+        Image.Resampling.LANCZOS,
+    )
+    preset = ImagePreset(
+        width=width,
+        height=height,
+        steps=int(settings_now["highres_steps"]),
+        guidance_scale=6.0,
+        sampler_name="DPM++ 2M",
+    )
+    return _comfyui_client().generate(
+        prompt,
+        negative_prompt=NEGATIVE_PROMPT,
+        preset=preset,
+        seed=seed,
+        reference=source,
+        denoise=float(settings_now["highres_strength"]),
+    )
+
+
 def _highres_refine_selection(
     selection: dict,
     *,
@@ -821,6 +957,13 @@ def _highres_refine_selection(
         backend = str(selection.get("backend") or "")
         if backend.startswith("diffusers"):
             refined = _refine_diffusers(
+                original,
+                selection["prompt"],
+                seed=seed,
+            )
+            refined_backend = backend + "-highres"
+        elif backend.startswith("comfyui"):
+            refined = _refine_comfyui(
                 original,
                 selection["prompt"],
                 seed=seed,
