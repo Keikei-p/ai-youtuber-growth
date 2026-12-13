@@ -1441,7 +1441,8 @@ HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ミライ</title>
+<meta name="theme-color" content="#0b1020">
+<title>ミライ | Creator Studio</title>
 <style>
 :root{font-family:Inter,"Yu Gothic UI",Meiryo,sans-serif;color:#eef5ff;background:#08111f}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#07111f,#10223c 55%,#151a36);min-height:100vh}
@@ -1476,23 +1477,281 @@ body.app-ready .grid>.card.app-active{display:block}
   .autopilot-panel{align-items:stretch;flex-direction:column}.autopilot-main{width:100%;min-width:0;font-size:16px}
   .app-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.app-stat{min-height:82px}.resilience-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* MIRAI APP DESIGN SYSTEM — desktop, tablet and mobile */
+:root{
+  color-scheme:dark;
+  --app-bg:#0b1020;
+  --app-bg-soft:#11182b;
+  --app-surface:#151d32;
+  --app-surface-raised:#1b2540;
+  --app-surface-muted:#10182b;
+  --app-border:rgba(164,178,220,.14);
+  --app-border-strong:rgba(164,178,220,.24);
+  --app-text:#f2f4ff;
+  --app-muted:#a4afca;
+  --app-subtle:#7f8ba9;
+  --app-accent:#8b7cff;
+  --app-accent-strong:#7162f5;
+  --app-blue:#65a9ff;
+  --app-cyan:#63e6df;
+  --app-success:#40d6a2;
+  --app-warning:#f7c66a;
+  --app-danger:#ff718e;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Yu Gothic UI",Meiryo,sans-serif;
+  color:var(--app-text);
+  background:var(--app-bg);
+}
+html{min-height:100%;scroll-behavior:smooth}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 82% -12%,rgba(108,93,255,.17),transparent 38%),
+    radial-gradient(ellipse at 18% 18%,rgba(50,177,210,.09),transparent 32%),
+    linear-gradient(145deg,#0b1020 0%,#0d1426 58%,#11152b 100%);
+  color:var(--app-text);
+}
+.wrap{max-width:none;margin:0;padding:22px 34px 64px 292px}
+.top{
+  position:sticky;top:0;z-index:25;
+  display:flex;gap:16px;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;margin:-22px -34px 20px -292px;padding:18px 34px 16px 292px;
+  background:linear-gradient(180deg,rgba(11,16,32,.97),rgba(11,16,32,.82));
+  border-bottom:1px solid var(--app-border);backdrop-filter:blur(18px);
+}
+.hero{display:flex;gap:13px;align-items:center}
+.hero .orb{
+  display:grid;place-items:center;width:46px;height:46px;border-radius:15px;
+  background:linear-gradient(145deg,#a99cff 0%,#7868f8 48%,#45c8d6 100%);
+  box-shadow:0 8px 26px rgba(117,100,245,.28);color:#fff;
+}
+.hero .orb span{font-size:19px;font-weight:900;letter-spacing:-.06em}
+h1{margin:0;font-size:23px;font-weight:780;letter-spacing:-.045em;color:var(--app-text)}
+.sub{margin-top:3px;color:var(--app-muted);font-size:11px;letter-spacing:.09em}
+.top-separator{color:var(--app-accent);padding:0 4px}
+.top-actions{display:flex;gap:10px;align-items:center}
+.workspace-chip{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid var(--app-border);
+  border-radius:999px;background:rgba(24,34,58,.72);font-size:10px;letter-spacing:.12em;
+  font-weight:800;color:var(--app-muted)
+}
+.workspace-chip-dot,.sidebar-footer-mark{width:7px;height:7px;border-radius:50%;background:var(--app-cyan);box-shadow:0 0 12px rgba(99,230,223,.65)}
+.refresh-button{display:inline-flex;align-items:center;gap:8px;background:var(--app-surface-raised);border:1px solid var(--app-border-strong);border-radius:12px;padding:10px 14px}
+.refresh-button span{font-size:18px;color:var(--app-cyan);line-height:1}
+.app-nav{
+  position:fixed;z-index:40;left:16px;top:16px;bottom:16px;width:244px;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;
+  margin:0;padding:18px 12px;border:1px solid var(--app-border-strong);border-radius:24px;
+  background:linear-gradient(180deg,rgba(20,28,48,.97),rgba(14,21,38,.97));
+  box-shadow:0 24px 70px rgba(0,0,0,.34);backdrop-filter:blur(22px)
+}
+.sidebar-brand{display:flex;align-items:center;gap:11px;padding:4px 9px 20px;margin-bottom:8px;border-bottom:1px solid var(--app-border)}
+.sidebar-mark{
+  width:38px;height:38px;display:grid;place-items:center;border-radius:13px;
+  background:linear-gradient(145deg,#a99cff,#7466f3 55%,#42c4d4);
+  box-shadow:0 8px 24px rgba(117,100,245,.25);font-size:16px;font-weight:900;color:white
+}
+.sidebar-brand b{display:block;font-size:14px;letter-spacing:.13em}
+.sidebar-brand span{display:block;margin-top:3px;font-size:9px;letter-spacing:.12em;color:var(--app-subtle);font-weight:800}
+.sidebar-section-label{padding:7px 12px 5px;color:var(--app-subtle);font-size:9px;letter-spacing:.17em;font-weight:800}
+.app-nav button{
+  display:flex;flex:0 0 auto;align-items:center;justify-content:flex-start;gap:12px;width:100%;
+  padding:10px 12px;border:1px solid transparent;border-radius:14px;background:transparent;
+  color:var(--app-muted);font-size:13px;font-weight:680;text-align:left;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease
+}
+.app-nav button:hover{background:rgba(129,118,255,.09);color:var(--app-text);border-color:rgba(139,124,255,.14);transform:translateX(2px)}
+.app-nav button.active{
+  color:#fff;border-color:rgba(150,137,255,.22);
+  background:linear-gradient(100deg,rgba(129,112,255,.22),rgba(72,177,207,.08));
+  box-shadow:inset 3px 0 0 var(--app-accent),0 8px 24px rgba(0,0,0,.12)
+}
+.nav-icon{
+  display:grid;place-items:center;flex:0 0 31px;width:31px;height:31px;border-radius:10px;
+  background:rgba(148,160,205,.08);color:#b9b0ff;font-size:17px;line-height:1
+}
+.app-nav button.active .nav-icon{background:linear-gradient(145deg,var(--app-accent-strong),#5d9fe9);color:#fff;box-shadow:0 5px 16px rgba(113,98,245,.25)}
+.nav-label{min-width:0}
+.sidebar-footer{
+  display:flex;align-items:center;gap:10px;margin-top:auto;padding:14px 10px 5px;
+  border-top:1px solid var(--app-border)
+}
+.sidebar-footer-mark{display:block;flex:0 0 7px;color:transparent;font-size:0}
+.sidebar-footer b{display:block;font-size:9px;letter-spacing:.12em;color:#cbd3eb}
+.sidebar-footer small{display:block;margin-top:4px;color:var(--app-subtle);font-size:8px;letter-spacing:.08em}
+.autopilot-panel{
+  margin-top:6px;padding:24px 26px;border:1px solid rgba(139,124,255,.28);border-radius:22px;
+  background:
+    radial-gradient(circle at 90% 10%,rgba(99,230,223,.13),transparent 30%),
+    linear-gradient(120deg,rgba(70,58,150,.36),rgba(27,48,86,.88) 55%,rgba(18,42,65,.92));
+  box-shadow:0 20px 48px rgba(0,0,0,.22)
+}
+.autopilot-copy b{font-size:22px;letter-spacing:-.025em}
+.autopilot-main{min-width:250px;border:0;border-radius:14px;background:linear-gradient(110deg,#8b7cff,#5da9ff 65%,#55d5d1);color:#10162b;box-shadow:0 10px 28px rgba(117,100,245,.24)}
+.app-overview{gap:12px;margin-top:14px}
+.app-stat{
+  position:relative;overflow:hidden;min-height:96px;padding:16px 17px;
+  border:1px solid var(--app-border);border-radius:17px;
+  background:linear-gradient(145deg,rgba(26,36,61,.92),rgba(18,26,45,.94));
+  box-shadow:0 12px 30px rgba(0,0,0,.13)
+}
+.app-stat:nth-child(1){border-top:2px solid var(--app-accent)}
+.app-stat:nth-child(2){border-top:2px solid var(--app-cyan)}
+.app-stat:nth-child(3){border-top:2px solid var(--app-blue)}
+.app-stat:nth-child(4){border-top:2px solid var(--app-success)}
+.app-stat b{font-size:21px;letter-spacing:-.03em}
+.page-title{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:18px;
+  margin:26px 0 0;padding-bottom:13px;border-bottom:1px solid var(--app-border)
+}
+.page-title-copy h2{margin:3px 0 4px;font-size:24px;letter-spacing:-.04em;color:var(--app-text)}
+.page-title-copy p{margin:0;color:var(--app-muted);font-size:12px;line-height:1.6}
+.eyebrow{display:block;color:#9d93ff;font-size:9px;font-weight:850;letter-spacing:.17em}
+.page-context{padding:6px 9px;border:1px solid var(--app-border);border-radius:8px;color:var(--app-subtle);font-size:9px;letter-spacing:.12em;font-weight:800}
+.home-shortcuts{
+  display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;align-items:center;
+  margin-top:16px;padding:15px 17px;border:1px solid var(--app-border);border-radius:18px;
+  background:rgba(18,26,45,.72)
+}
+.home-shortcuts-heading b{display:block;margin-top:5px;font-size:14px}
+.home-shortcuts-heading .small{display:block;margin-top:4px}
+.home-shortcuts-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.home-shortcuts-actions button{
+  display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid var(--app-border);
+  border-radius:13px;background:rgba(27,37,64,.82);text-align:left
+}
+.home-shortcuts-actions button:hover{border-color:rgba(139,124,255,.42);background:rgba(41,48,83,.9)}
+.shortcut-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;background:rgba(139,124,255,.15);color:#bcb3ff}
+.shortcut-copy{display:block;min-width:0;flex:1}
+.shortcut-copy b{display:block;font-size:11px;color:var(--app-text)}
+.shortcut-copy small{display:block;margin-top:3px;color:var(--app-subtle);font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shortcut-arrow{color:var(--app-cyan);font-size:16px}
+.grid{gap:15px;margin-top:16px}
+.card{
+  padding:20px;border:1px solid var(--app-border);border-radius:19px;
+  background:linear-gradient(150deg,rgba(25,35,59,.96),rgba(17,25,43,.97));
+  box-shadow:0 14px 36px rgba(0,0,0,.16)
+}
+.card h2{margin-bottom:15px;font-size:15px;font-weight:760;letter-spacing:-.015em;color:#edf0ff}
+.row{padding:10px 0;border-bottom:1px solid rgba(164,178,220,.1)}
+.small{color:var(--app-muted);line-height:1.55}
+button,select,input,textarea{font:inherit;color:var(--app-text);border:1px solid var(--app-border-strong);border-radius:11px;background:#1b2741}
+button{font-size:12px;font-weight:720;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+button:hover{border-color:rgba(139,124,255,.44);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+button:active{transform:translateY(1px)}
+button.primary{border-color:transparent;background:linear-gradient(110deg,#8b7cff,#649fff 62%,#59d4d0);color:#11172a}
+button.danger{border-color:rgba(255,113,142,.26);background:rgba(145,43,72,.35);color:#ffc0cd}
+select,input,textarea{background:#111a2e;border-color:var(--app-border);outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--app-accent);box-shadow:0 0 0 3px rgba(139,124,255,.13)}
+.badge{padding:5px 9px;border:1px solid var(--app-border);border-radius:999px;background:#273452;color:#dce5ff;font-size:10px;font-weight:800}
+.badge.ok{border-color:rgba(64,214,162,.2);background:rgba(25,119,91,.24);color:#75e8bf}
+.badge.ng{border-color:rgba(255,113,142,.2);background:rgba(145,43,72,.25);color:#ff9bad}
+.queue{gap:10px}
+.q,.strategy,.resilience-box,.studio-status{
+  border:1px solid var(--app-border);border-radius:13px;background:rgba(12,20,36,.62)
+}
+.q{padding:13px}
+.studio-status{padding:12px;color:#d2dcf3}
+.asset,.library-item{border:1px solid var(--app-border);border-radius:15px;background:rgba(16,24,42,.92)}
+.asset .meta{color:var(--app-muted)}
+.library-item{padding:15px}
+.library-item video{box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.linkbtn{border-color:var(--app-border-strong);background:#202c49;color:#dfe7ff}
+pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
+.resilience-grid{gap:9px}
+:focus-visible{outline:2px solid var(--app-cyan);outline-offset:3px}
+.app-nav button:focus-visible,.home-shortcuts-actions button:focus-visible{outline-offset:2px}
+#homeShortcuts[hidden]{display:none!important}
+@media(max-width:1180px) and (min-width:901px){
+  .wrap{padding-left:278px;padding-right:24px}
+  .top{margin-left:-278px;padding-left:278px;padding-right:24px}
+  .app-nav{width:230px}
+  .home-shortcuts{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+  .wrap{padding:12px 12px 112px}
+  .top{position:relative;top:auto;margin:-12px -12px 14px;padding:14px 14px 12px}
+  .hero .orb{width:40px;height:40px;border-radius:13px}
+  h1{font-size:21px}
+  .sub{font-size:9px;letter-spacing:.04em}
+  .workspace-chip{display:none}
+  .app-nav{
+    position:fixed;left:8px;right:8px;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
+    width:auto;display:flex;flex-direction:row;align-items:stretch;justify-content:space-around;
+    gap:3px;margin:0;padding:7px;border-radius:18px;background:rgba(17,24,43,.96);
+    border:1px solid var(--app-border-strong);box-shadow:0 14px 38px rgba(0,0,0,.4)
+  }
+  .sidebar-brand,.sidebar-section-label,.sidebar-footer{display:none}
+  .app-nav button{
+    flex:1 1 0;flex-direction:column;justify-content:center;gap:4px;min-width:0;
+    padding:7px 3px;border-radius:12px;font-size:10px;text-align:center
+  }
+  .app-nav button:hover{transform:none}
+  .nav-icon{flex:0 0 25px;width:25px;height:25px;border-radius:8px;font-size:15px}
+  .nav-label{font-size:10px;line-height:1.15}
+  .app-nav button.active{box-shadow:inset 0 0 0 1px rgba(139,124,255,.18)}
+  .autopilot-panel{gap:14px;padding:18px;border-radius:18px}
+  .autopilot-copy b{font-size:19px}
+  .autopilot-main{width:100%;min-width:0}
+  .app-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .app-stat{min-height:84px;padding:12px}
+  .app-stat b{font-size:18px}
+  .home-shortcuts{grid-template-columns:1fr;padding:13px}
+  .home-shortcuts-actions{grid-template-columns:1fr}
+  .home-shortcuts-actions button{padding:11px}
+  .page-title{margin-top:21px}
+  .page-title-copy h2{font-size:21px}
+  .page-context{display:none}
+  .grid{gap:12px;margin-top:13px}
+  .card,.card.wide,.card.half{grid-column:span 12;padding:16px;border-radius:16px}
+  button,select,input,textarea{max-width:100%}
+  .actions input,.actions select{min-width:0!important;flex:1 1 150px}
+}
+@media(max-width:430px){
+  .top{gap:8px}
+  .top-actions{gap:6px}
+  .refresh-button{padding:9px 11px}
+  .app-overview{gap:7px}
+  .app-stat .small{font-size:10px}
+  .app-stat b{font-size:16px}
+  .home-shortcuts-actions{gap:7px}
+  .page-title-copy p{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
-    <div class="hero"><div class="orb"></div><div><h1>ミライ</h1><div class="sub">AI YouTuber 自動運営</div></div></div>
-    <div class="actions">
-      <button onclick="refresh()">更新</button>
+  <header class="top">
+    <div class="hero">
+      <div class="orb" aria-hidden="true"><span>M</span></div>
+      <div><h1>ミライ</h1><div class="sub">CREATOR STUDIO <span class="top-separator">·</span> AI YouTuber 自動運営</div></div>
     </div>
-  </div>
+    <div class="top-actions">
+      <span class="workspace-chip"><span class="workspace-chip-dot"></span> WORKSPACE</span>
+      <button class="refresh-button" type="button" onclick="refresh()"><span aria-hidden="true">↻</span> 更新</button>
+    </div>
+  </header>
 
   <nav class="app-nav" aria-label="メインメニュー">
-    <button type="button" data-app-tab="home" onclick="showAppPage('home')">ホーム</button>
-    <button type="button" data-app-tab="posts" onclick="showAppPage('posts')">投稿</button>
-    <button type="button" data-app-tab="create" onclick="showAppPage('create')">制作</button>
-    <button type="button" data-app-tab="growth" onclick="showAppPage('growth')">成長</button>
-    <button type="button" data-app-tab="settings" onclick="showAppPage('settings')">設定</button>
+    <div class="sidebar-brand">
+      <div class="sidebar-mark" aria-hidden="true">M</div>
+      <div><b>MIRAI</b><span>CREATOR STUDIO</span></div>
+    </div>
+    <div class="sidebar-section-label">WORKSPACE</div>
+    <button type="button" data-app-tab="home" onclick="showAppPage('home')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">ホーム</span></button>
+    <button type="button" data-app-tab="posts" onclick="showAppPage('posts')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-label">投稿</span></button>
+    <button type="button" data-app-tab="create" onclick="showAppPage('create')"><span class="nav-icon" aria-hidden="true">✦</span><span class="nav-label">制作</span></button>
+    <button type="button" data-app-tab="growth" onclick="showAppPage('growth')"><span class="nav-icon" aria-hidden="true">↗</span><span class="nav-label">成長</span></button>
+    <button type="button" data-app-tab="settings" onclick="showAppPage('settings')"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">設定</span></button>
+    <div class="sidebar-footer">
+      <span class="sidebar-footer-mark" aria-hidden="true">●</span>
+      <div><b>CONTROL CENTER</b><small>LOCAL / CLOUD WORKSPACE</small></div>
+    </div>
   </nav>
 
   <section id="autopilotPanel" class="autopilot-panel">
@@ -1512,7 +1771,38 @@ body.app-ready .grid>.card.app-active{display:block}
     <div class="app-stat"><span class="small">失敗からの学習</span><b id="homeLearning">-</b><div id="homeLearningDetail" class="small"></div></div>
   </section>
 
-  <div class="page-title"><h2 id="currentPageTitle">ホーム</h2></div>
+  <section id="homeShortcuts" class="home-shortcuts" aria-label="ホームのクイック操作">
+    <div class="home-shortcuts-heading">
+      <div><span class="eyebrow">QUICK ACTIONS</span><b>すぐに使う</b></div>
+      <span class="small">よく使う画面へすばやく移動</span>
+    </div>
+    <div class="home-shortcuts-actions">
+      <button type="button" onclick="showAppPage('create')">
+        <span class="shortcut-icon" aria-hidden="true">✦</span>
+        <span class="shortcut-copy"><b>制作ツールを開く</b><small>AIスタジオ・素材・動画制作</small></span>
+        <span class="shortcut-arrow" aria-hidden="true">→</span>
+      </button>
+      <button type="button" onclick="showAppPage('posts')">
+        <span class="shortcut-icon" aria-hidden="true">▤</span>
+        <span class="shortcut-copy"><b>投稿を確認する</b><small>キュー・完成動画・履歴</small></span>
+        <span class="shortcut-arrow" aria-hidden="true">→</span>
+      </button>
+      <button type="button" onclick="showAppPage('settings')">
+        <span class="shortcut-icon" aria-hidden="true">⚙</span>
+        <span class="shortcut-copy"><b>運用設定を開く</b><small>自動運転・接続・安全設定</small></span>
+        <span class="shortcut-arrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+
+  <div class="page-title">
+    <div class="page-title-copy">
+      <span class="eyebrow">MIRAI WORKSPACE</span>
+      <h2 id="currentPageTitle">ホーム</h2>
+      <p id="currentPageDescription">ミライの稼働状況と、よく使う操作をまとめて確認できます。</p>
+    </div>
+    <span class="page-context">CREATOR CONTROL</span>
+  </div>
 
   <div class="grid">
     <section class="card">
@@ -1893,11 +2183,27 @@ function showAppPage(page){
     card.classList.toggle('app-active',card.dataset.appPage===currentAppPage);
   });
   document.querySelectorAll('[data-app-tab]').forEach(btn=>{
-    btn.classList.toggle('active',btn.dataset.appTab===currentAppPage);
+    const active=btn.dataset.appTab===currentAppPage;
+    btn.classList.toggle('active',active);
+    if(active) btn.setAttribute('aria-current','page');
+    else btn.removeAttribute('aria-current');
   });
-  homeOverview.style.display=currentAppPage==='home'?'grid':'none';
-  autopilotPanel.style.display=currentAppPage==='home'?'flex':'none';
+  const isHome=currentAppPage==='home';
+  homeOverview.style.display=isHome?'grid':'none';
+  autopilotPanel.style.display=isHome?'flex':'none';
+  const shortcuts=document.getElementById('homeShortcuts');
+  if(shortcuts) shortcuts.hidden=!isHome;
   currentPageTitle.textContent=appPageLabels[currentAppPage]||'ホーム';
+  const descriptions={
+    home:'ミライの稼働状況と、よく使う操作をまとめて確認できます。',
+    posts:'完成動画・投稿キュー・公開状況をまとめて管理します。',
+    create:'AIスタジオ・素材・音声・動画制作をまとめて操作します。',
+    growth:'品質・分析・改善の状態を確認し、ミライの成長を管理します。',
+    settings:'自動運転・接続・公開安全・各種設定を管理します。'
+  };
+  const pageDescription=document.getElementById('currentPageDescription');
+  if(pageDescription) pageDescription.textContent=descriptions[currentAppPage]||descriptions.home;
+  document.title='ミライ | '+(appPageLabels[currentAppPage]||'ホーム');
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function initAppShell(){
