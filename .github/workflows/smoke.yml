@@ -217,14 +217,19 @@ jobs:
       - name: Build real Windows distributables
         shell: pwsh
         run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/build_release.ps1 -Version "0.12.0-ci"
+          $version = (python -c "from product_core import PRODUCT_VERSION; print(PRODUCT_VERSION)").Trim()
+          if (-not $version) { throw "PRODUCT_VERSION is empty" }
+          "MiraiProductVersion=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File packaging/build_release.ps1 -Version $version
       - name: Verify installer, portable zip and hashes
         shell: pwsh
         run: |
           $manifest = Get-Content -Raw dist/release/release-manifest.json | ConvertFrom-Json
+          $version = $env:MiraiProductVersion
+          if (-not $version) { throw "MiraiProductVersion is missing" }
           $expected = @(
-            "MiraiProductionOS-0.12.0-ci-Setup.exe",
-            "MiraiProductionOS-0.12.0-ci-Portable.zip"
+            "MiraiProductionOS-$version-Setup.exe",
+            "MiraiProductionOS-$version-Portable.zip"
           )
           foreach ($name in $expected) {
             $path = Join-Path "dist/release" $name
@@ -238,7 +243,7 @@ jobs:
       - name: Install launch uninstall lifecycle smoke
         shell: pwsh
         run: |
-          $installer = Resolve-Path "dist/release/MiraiProductionOS-0.12.0-ci-Setup.exe"
+          $installer = Resolve-Path "dist/release/MiraiProductionOS-$env:MiraiProductVersion-Setup.exe"
           $installRoot = Join-Path $env:RUNNER_TEMP "MiraiInstalled"
           $userRoot = Join-Path $env:LOCALAPPDATA "YOROKOBI\MiraiProductionOS"
           New-Item -ItemType Directory -Force -Path $userRoot | Out-Null
@@ -291,7 +296,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mirai-windows-package-smoke
+          name: "mirai-windows-package-smoke-${{ env.MiraiProductVersion }}"
           path: dist/release/*
           if-no-files-found: error
 
