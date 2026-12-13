@@ -8,6 +8,38 @@ from pathlib import Path
 
 
 class WebappScriptSyntaxTests(unittest.TestCase):
+    def test_dashboard_uses_adaptive_app_navigation(self) -> None:
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        for page in ("home", "posts", "create", "growth", "settings"):
+            self.assertIn(f'data-app-tab="{page}"', source)
+        self.assertIn('class="sidebar-brand"', source)
+        self.assertIn('class="sidebar-footer"', source)
+        self.assertIn("@media(max-width:900px)", source)
+        self.assertIn("bottom:calc(env(safe-area-inset-bottom,0px) + 8px)", source)
+
+    def test_dashboard_design_tokens_and_accessibility_are_present(self) -> None:
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        for token in (
+            "--app-bg:",
+            "--app-surface:",
+            "--app-accent:",
+            "--app-cyan:",
+            "--app-success:",
+            "--app-warning:",
+            "--app-danger:",
+        ):
+            self.assertIn(token, source)
+        self.assertIn(":focus-visible", source)
+        self.assertIn("@media(prefers-reduced-motion:reduce)", source)
+
+    def test_home_shortcuts_hide_outside_home_page(self) -> None:
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        self.assertIn('id="homeShortcuts"', source)
+        self.assertIn("if(shortcuts) shortcuts.hidden=!isHome;", source)
+        self.assertIn("aria-current", source)
+        for page in ("create", "posts", "settings"):
+            self.assertIn(f"showAppPage('{page}')", source)
+
     def test_embedded_dashboard_javascript_parses(self) -> None:
         node = shutil.which("node")
         if not node:
