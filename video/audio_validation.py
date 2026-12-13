@@ -8,11 +8,11 @@ from pathlib import Path
 
 
 _MEAN_RE = re.compile(
-    r"mean_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB",
+    r"mean_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB",
     re.IGNORECASE,
 )
 _PEAK_RE = re.compile(
-    r"max_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB",
+    r"max_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB",
     re.IGNORECASE,
 )
 
@@ -64,7 +64,7 @@ def inspect_audio_signal(
         timeout=max(5, int(timeout)),
         check=False,
     )
-    output = (result.stderr or "") + "\\n" + (result.stdout or "")
+    output = (result.stderr or "") + "\n" + (result.stdout or "")
     if result.returncode != 0:
         raise ValueError("AUDIO_DECODE_OR_STREAM_VALIDATION_FAILED")
 
