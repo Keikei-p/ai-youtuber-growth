@@ -54,11 +54,15 @@ class ProductRuntimeTests(unittest.TestCase):
                     "quality_passed": True,
                 })
 
-            with patch.object(
-                webapp,
-                "run_generation",
-                return_value=videos,
-            ) as generate:
+            with (
+                patch.object(webapp, "execution_mode", return_value="local"),
+                patch.object(webapp, "paid_google_video_unlocked", return_value=False),
+                patch.object(
+                    webapp,
+                    "run_generation",
+                    return_value=videos,
+                ) as generate,
+            ):
                 result = webapp._run_three_video_offline_acceptance()
 
         generate.assert_called_once_with(
@@ -83,6 +87,8 @@ class ProductRuntimeTests(unittest.TestCase):
                 })
 
             with (
+                patch.object(webapp, "execution_mode", return_value="local"),
+                patch.object(webapp, "paid_google_video_unlocked", return_value=False),
                 patch.object(webapp, "run_generation", return_value=videos) as generate,
                 self.assertRaisesRegex(RuntimeError, "3本ローカル制作テスト未達"),
             ):
@@ -93,6 +99,26 @@ class ProductRuntimeTests(unittest.TestCase):
             upload=False,
             target_override=3,
         )
+
+    def test_three_video_local_acceptance_refuses_cloud_execution(self) -> None:
+        with (
+            patch.object(webapp, "execution_mode", return_value="cloud"),
+            patch.object(webapp, "paid_google_video_unlocked", return_value=False),
+            patch.object(webapp, "run_generation") as generate,
+            self.assertRaisesRegex(RuntimeError, "LOCAL_ACCEPTANCE_REQUIRES_LOCAL_EXECUTION"),
+        ):
+            webapp._run_three_video_offline_acceptance()
+        generate.assert_not_called()
+
+    def test_three_video_local_acceptance_refuses_paid_api_unlock(self) -> None:
+        with (
+            patch.object(webapp, "execution_mode", return_value="local"),
+            patch.object(webapp, "paid_google_video_unlocked", return_value=True),
+            patch.object(webapp, "run_generation") as generate,
+            self.assertRaisesRegex(RuntimeError, "LOCAL_ACCEPTANCE_PAID_API_UNLOCKED"),
+        ):
+            webapp._run_three_video_offline_acceptance()
+        generate.assert_not_called()
 
     def test_dashboard_heavy_block_is_cached(self) -> None:
         calls = []
