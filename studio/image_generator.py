@@ -217,8 +217,23 @@ def _resolve_backend() -> str:
         raise RuntimeError("WebUI互換画像生成APIへ接続できません。")
     if status["configured"] == "comfyui":
         comfy = status.get("comfyui_status") or {}
+        if not comfy.get("available") and bool(
+            getattr(settings, "comfyui_auto_start", True)
+        ):
+            root = str(getattr(settings, "comfyui_root", "") or "").strip()
+            if not root:
+                raise RuntimeError(
+                    "COMFYUI_ROOT_REQUIRED: 既存ComfyUI Portableのルートを設定してください。"
+                )
+            log_dir = Path(str(getattr(settings, "data_dir", "data"))) / "logs"
+            _comfyui_client().ensure_running(
+                root=root,
+                log_dir=log_dir,
+            )
+            status = studio_status()
+            comfy = status.get("comfyui_status") or {}
         if not comfy.get("available"):
-            raise RuntimeError("ComfyUI APIへ接続できません。既存ComfyUI Portableを起動してください。")
+            raise RuntimeError("ComfyUI APIへ接続できません。既存ComfyUI Portableを確認してください。")
         if not comfy.get("checkpoint_available"):
             raise RuntimeError(
                 "ComfyUIに指定SDXL checkpointがありません: "

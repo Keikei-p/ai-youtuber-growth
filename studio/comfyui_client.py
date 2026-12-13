@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import io
+import os
 import secrets
+import socket
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 from PIL import Image
@@ -160,6 +164,106 @@ class ComfyUIClient:
                 "device_count": 0,
                 "reason": type(exc).__name__,
             }
+
+    @staticmethod
+    def _port_open(host: str, port: int) -> bool:
+        try:
+            with socket.create_connection((host, port), timeout=0.25):
+                return True
+        except OSError:
+            return False
+
+    def ensure_running(
+        self,
+        *,
+        root: str | Path,
+        log_dir: str | Path | None = None,
+        startup_timeout: int = 180,
+    ) -> dict:
+        """Start only an existing local Portable install; never install/download."""
+        state = self.status(timeout=1.0)
+        if state.get("available"):
+            if state.get("checkpoint_available"):
+                return state
+            raise RuntimeError("COMFYUI_CHECKPOINT_NOT_FOUND")
+
+        parsed = urlparse(self.base_url)
+        host = str(parsed.hostname or "").lower()
+        if host not in {"127.0.0.1", "localhost"}:
+            raise RuntimeError("COMFYUI_AUTOSTART_LOCAL_ONLY")
+        port = int(parsed.port or 8188)
+
+        portable = Path(root).expanduser()
+        python_exe = portable / "python_embeded" / "python.exe"
+        main_py = portable / "ComfyUI" / "main.py"
+        checkpoint_path = portable / "ComfyUI" / "models" / "checkpoints" / self.checkpoint
+        if not python_exe.is_file() or not main_py.is_file():
+            raise FileNotFoundError("COMFYUI_PORTABLE_RUNTIME_NOT_FOUND")
+        if not checkpoint_path.is_file():
+            raise FileNotFoundError("COMFYUI_CHECKPOINT_FILE_MISSING")
+
+        log_root = Path(log_dir) if log_dir else portable / "logs"
+        log_root.mkdir(parents=True, exist_ok=True)
+        log_path = log_root / "comfyui-mirai.log"
+        process = None
+
+        # If the port is already open, assume another startup is in progress
+        # and wait for the API instead of launching a duplicate server.
+        if not self._port_open(host, port):
+            command = [
+                str(python_exe),
+                "-s",
+                "ComfyUI/main.py",
+                "--listen",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--lowvram",
+            ]
+            if os.name == "nt":
+                command.insert(3, "--windows-standalone-build")
+            creationflags = (
+                getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                if os.name == "nt"
+                else 0
+            )
+            with log_path.open("ab") as log_handle:
+                kwargs = {
+                    "cwd": str(portable),
+                    "stdin": subprocess.DEVNULL,
+                    "stdout": log_handle,
+                    "stderr": subprocess.STDOUT,
+                    "creationflags": creationflags,
+                }
+                if os.name != "nt":
+                    kwargs["start_new_session"] = True
+                process = subprocess.Popen(command, **kwargs)
+
+        deadline = time.monotonic() + max(30, min(int(startup_timeout), 300))
+        while time.monotonic() < deadline:
+            state = self.status(timeout=2.0)
+            if state.get("available"):
+                if state.get("checkpoint_available"):
+                    return state
+                raise RuntimeError("COMFYUI_CHECKPOINT_NOT_FOUND")
+            if process is not None and process.poll() is not None:
+                tail = ""
+                try:
+                    tail = "\n".join(
+                        log_path.read_text(
+                            encoding="utf-8",
+                            errors="replace",
+                        ).splitlines()[-20:]
+                    )
+                except OSError:
+                    pass
+                raise RuntimeError(
+                    "COMFYUI_PROCESS_EXITED"
+                    + (": " + tail[-2000:] if tail else "")
+                )
+            time.sleep(2.0)
+
+        raise TimeoutError("COMFYUI_STARTUP_TIMEOUT; log=" + str(log_path))
 
     def _upload_reference(self, reference: Image.Image | str | Path) -> str:
         buffer = io.BytesIO()

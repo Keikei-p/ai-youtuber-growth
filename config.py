@@ -176,6 +176,10 @@ class Settings:
     guest_image_enabled: bool = os.getenv("GUEST_IMAGE_ENABLED", "false").lower() == "true"
     sd_webui_url: str = os.getenv("SD_WEBUI_URL", "http://127.0.0.1:7860")
     comfyui_url: str = os.getenv("COMFYUI_URL", "http://127.0.0.1:8188")
+    comfyui_root: str = os.getenv("COMFYUI_ROOT", "")
+    comfyui_auto_start: bool = (
+        os.getenv("COMFYUI_AUTO_START", "true").lower() == "true"
+    )
     comfyui_checkpoint: str = os.getenv(
         "COMFYUI_CHECKPOINT",
         "sd_xl_base_1.0.safetensors",
