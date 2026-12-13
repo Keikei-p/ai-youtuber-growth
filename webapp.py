@@ -133,6 +133,7 @@ from studio.video_generator import (
     ai_video_status,
     generate_animatediff_clip,
 )
+from studio.google_video_generator import paid_google_video_unlocked
 from self_improvement import improvement_state, run_improvement_review
 from youtube.auth import get_credentials
 from mirai_engines.quality_engine import MiraiQualityEngine
@@ -262,7 +263,16 @@ def _run_captured(label: str, func) -> dict:
 
 def _run_three_video_offline_acceptance() -> dict:
     """Create three real local videos without invoking any YouTube upload path."""
+    if execution_mode() != "local":
+        raise RuntimeError(
+            "LOCAL_ACCEPTANCE_REQUIRES_LOCAL_EXECUTION; cloud execution is disabled."
+        )
+    if paid_google_video_unlocked():
+        raise RuntimeError(
+            "LOCAL_ACCEPTANCE_PAID_API_UNLOCKED; restore the default paid-API lock first."
+        )
     print("[LOCAL-ACCEPTANCE] YOUTUBE_UPLOAD=DISABLED")
+    print("[LOCAL-ACCEPTANCE] PAID_APIS=LOCKED")
     results = run_generation(
         render=True,
         upload=False,
