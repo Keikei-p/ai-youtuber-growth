@@ -181,17 +181,17 @@ class ComfyUIClient:
         startup_timeout: int = 180,
     ) -> dict:
         """Start only an existing local Portable install; never install/download."""
-        state = self.status(timeout=1.0)
-        if state.get("available"):
-            if state.get("checkpoint_available"):
-                return state
-            raise RuntimeError("COMFYUI_CHECKPOINT_NOT_FOUND")
-
         parsed = urlparse(self.base_url)
         host = str(parsed.hostname or "").lower()
         if host not in {"127.0.0.1", "localhost"}:
             raise RuntimeError("COMFYUI_AUTOSTART_LOCAL_ONLY")
         port = int(parsed.port or 8188)
+
+        state = self.status(timeout=1.0)
+        if state.get("available"):
+            if state.get("checkpoint_available"):
+                return state
+            raise RuntimeError("COMFYUI_CHECKPOINT_NOT_FOUND")
 
         portable = Path(root).expanduser()
         python_exe = portable / "python_embeded" / "python.exe"
