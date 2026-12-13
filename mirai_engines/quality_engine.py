@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from storage import connect, set_channel_state
+from video.audio_validation import inspect_audio_signal
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,8 @@ def analyze_probe_data(
     *,
     composition_plan: dict | None = None,
     file_size: int | None = None,
+    audio_signal: dict | None = None,
+    audio_signal_error: str | None = None,
 ) -> QualityReport:
     issues: list[QualityIssue] = []
     score = 100
@@ -58,6 +61,12 @@ def analyze_probe_data(
     if audio is None:
         issues.append(QualityIssue("audio_missing", "critical", "音声ストリームがありません。"))
         score -= 45
+    elif audio_signal_error:
+        issues.append(QualityIssue("audio_signal_unverified", "critical", "音声レベルを検証できません。"))
+        score -= 45
+    elif audio_signal and audio_signal.get("silent"):
+        issues.append(QualityIssue("audio_silent_or_near_silent", "critical", "音声が無音または小さすぎます。"))
+        score -= 50
 
     width = int((video or {}).get("width") or 0)
     height = int((video or {}).get("height") or 0)
@@ -125,6 +134,8 @@ def analyze_probe_data(
             "file_size": file_size,
             "video_codec": (video or {}).get("codec_name"),
             "audio_codec": (audio or {}).get("codec_name"),
+            "audio_mean_volume_dbfs": (audio_signal or {}).get("mean_volume_dbfs"),
+            "audio_peak_volume_dbfs": (audio_signal or {}).get("peak_volume_dbfs"),
             "scene_count": len(scenes),
         },
     )
@@ -196,10 +207,19 @@ class MiraiQualityEngine:
             check=True,
         )
         probe = json.loads(result.stdout or "{}")
+        audio_signal = None
+        audio_signal_error = None
+        if any(row.get("codec_type") == "audio" for row in (probe.get("streams") or [])):
+            try:
+                audio_signal = inspect_audio_signal(path)
+            except Exception as exc:
+                audio_signal_error = str(exc)
         report = analyze_probe_data(
             probe,
             composition_plan=composition_plan,
             file_size=path.stat().st_size,
+            audio_signal=audio_signal,
+            audio_signal_error=audio_signal_error,
         )
         return self._save(video_id, report)
 
