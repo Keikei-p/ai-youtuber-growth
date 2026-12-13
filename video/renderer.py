@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from config import settings
+from video.audio_validation import validate_audio_signal
 from video.ffmpeg_encoder import run_video_encode
 
 WIDTH = 1080
@@ -558,6 +559,8 @@ def render_short(
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg が見つかりません。FFmpegをインストールしてください。")
 
+    # Reject missing/near-silent narration before expensive frame rendering.
+    validate_audio_signal(audio_path)
     duration = max(_audio_duration(audio_path), 1.0)
     planned_scenes = (composition_plan or {}).get("scenes") or []
     if planned_scenes:
