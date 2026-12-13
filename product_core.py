@@ -14,7 +14,7 @@ from storage import get_channel_state, init_db
 
 
 PRODUCT_NAME = "Mirai Production OS"
-PRODUCT_VERSION = "0.12.0-beta"
+PRODUCT_VERSION = "0.13.0-beta"
 PRODUCT_CHANNEL = "beta"
 PRODUCT_EDITION = "creator"
 
