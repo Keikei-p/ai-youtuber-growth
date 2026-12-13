@@ -502,16 +502,36 @@ def _generate_diffusers(
         )
 
 
+def _run_comfyui_generation(
+    prompt: str,
+    preset: ImagePreset,
+    *,
+    seed: int | None = None,
+    reference: Image.Image | None = None,
+    denoise: float = 1.0,
+) -> Image.Image:
+    # Serialize with Diffusers/Ollama GPU tasks; the shared guard unloads
+    # Ollama only once at the outermost level and releases CUDA cache safely.
+    with exclusive_gpu_task("AI Studio ComfyUI SDXL"):
+        return _comfyui_client().generate(
+            prompt,
+            negative_prompt=NEGATIVE_PROMPT,
+            preset=preset,
+            seed=seed,
+            reference=reference,
+            denoise=denoise,
+        )
+
+
 def _generate_comfyui(
     prompt: str,
     preset: ImagePreset,
     *,
     seed: int | None = None,
 ) -> tuple[Image.Image, str]:
-    image = _comfyui_client().generate(
+    image = _run_comfyui_generation(
         prompt,
-        negative_prompt=NEGATIVE_PROMPT,
-        preset=preset,
+        preset,
         seed=seed,
     )
     return image, "comfyui-sdxl"
@@ -669,10 +689,9 @@ def _generate_reference_comfyui(
         0.15,
         min(float(settings.mirai_reference_strength), 0.55),
     )
-    image = _comfyui_client().generate(
+    image = _run_comfyui_generation(
         prompt,
-        negative_prompt=NEGATIVE_PROMPT,
-        preset=preset,
+        preset,
         seed=seed,
         reference=source,
         denoise=strength,
@@ -923,10 +942,9 @@ def _refine_comfyui(
         guidance_scale=6.0,
         sampler_name="DPM++ 2M",
     )
-    return _comfyui_client().generate(
+    return _run_comfyui_generation(
         prompt,
-        negative_prompt=NEGATIVE_PROMPT,
-        preset=preset,
+        preset,
         seed=seed,
         reference=source,
         denoise=float(settings_now["highres_strength"]),
