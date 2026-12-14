@@ -1722,6 +1722,19 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
 
+/* Current web job and connection freshness — no simulated percentages. */
+.activity-panel{display:flex;align-items:center;gap:12px;min-width:0;margin:0 0 14px;padding:13px 16px;background:var(--app-surface);border:1px solid var(--app-border);border-radius:15px}
+.activity-indicator{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:var(--app-subtle)}
+.activity-copy{min-width:0;flex:1}
+.activity-copy b,.activity-copy span{display:block;overflow-wrap:anywhere}
+.activity-copy b{font-size:13px}
+.activity-copy span{color:var(--app-muted);font-size:12px;line-height:1.5;margin-top:3px}
+.activity-log{flex-shrink:0}
+.activity-panel[data-status="busy"] .activity-indicator{background:var(--app-cyan);box-shadow:0 0 0 4px rgba(99,230,223,.15)}
+.activity-panel[data-status="stale"] .activity-indicator,.workspace-chip[data-status="stale"] .workspace-chip-dot{background:var(--app-warning);box-shadow:none}
+.workspace-chip[data-status="checking"] .workspace-chip-dot{background:var(--app-subtle);box-shadow:none}
+.workspace-chip[data-status="connected"] .workspace-chip-dot{background:var(--app-success)}
+@media(max-width:900px){.activity-panel{padding:11px 12px;gap:9px}.activity-log{min-height:44px;padding:8px 10px}.activity-copy span{font-size:11px}}
 </style>
 </head>
 <body>
@@ -1732,7 +1745,7 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
       <div><h1>ミライ</h1><div class="sub">CREATOR STUDIO <span class="top-separator">·</span> AI YouTuber 自動運営</div></div>
     </div>
     <div class="top-actions">
-      <span class="workspace-chip"><span class="workspace-chip-dot"></span> WORKSPACE</span>
+      <span class="workspace-chip" id="connectionChip" data-status="checking"><span class="workspace-chip-dot"></span><span id="connectionLabel">接続確認中</span></span>
       <button class="refresh-button" type="button" onclick="refresh()"><span aria-hidden="true">↻</span> 更新</button>
     </div>
   </header>
@@ -1753,6 +1766,15 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
       <div><b>CONTROL CENTER</b><small>LOCAL / CLOUD WORKSPACE</small></div>
     </div>
   </nav>
+
+  <section id="activityPanel" class="activity-panel" data-status="checking" aria-label="Web操作の実行状況">
+    <span class="activity-indicator" aria-hidden="true"></span>
+    <div class="activity-copy">
+      <b id="activityTitle" role="status" aria-live="polite">状態を確認中</b>
+      <span id="activityDetail">PCから最新の状態を取得しています。</span>
+    </div>
+    <button type="button" class="activity-log" onclick="showAppPage('settings'); document.getElementById('logs').scrollIntoView({block:'start'})">ログを見る</button>
+  </section>
 
   <section id="autopilotPanel" class="autopilot-panel">
     <div class="autopilot-copy">
@@ -2220,7 +2242,33 @@ async function api(path, body=null){
   return data;
 }
 function badge(ok){return '<span class="badge '+(ok?'ok':'ng')+'">'+(ok?'OK':'NG')+'</span>'}
+let refreshInFlight=false;
+let lastActivityUpdate='';
+function activityView(snapshot, stale, updated){
+  if(stale){
+    return {status:'stale',connection:'状態未更新',title:'状態を取得できません',
+      detail:updated?'最終取得 '+updated+' / 最新の稼働状態は未確認です。':'PCとの接続を確認してください。'};
+  }
+  if(snapshot&&snapshot.current_job){
+    const started=String(snapshot.current_job_started_at||'').replace('T',' ');
+    return {status:'busy',connection:'接続済み',title:String(snapshot.current_job),
+      detail:'Web操作を実行中'+(started?' / 開始 '+started:'')+' / 完了率は未計測'};
+  }
+  return {status:'idle',connection:'接続済み',title:'Web操作：待機中',
+    detail:'自動運転・外部タスクの状態は各画面で確認 / 最終取得 '+updated};
+}
+function renderActivity(snapshot, stale){
+  const view=activityView(snapshot,stale,lastActivityUpdate);
+  document.getElementById('activityPanel').dataset.status=view.status;
+  document.getElementById('connectionChip').dataset.status=stale?'stale':'connected';
+  for(const [id,value] of [['activityTitle',view.title],['activityDetail',view.detail],['connectionLabel',view.connection]]){
+    const el=document.getElementById(id);
+    if(el.textContent!==value) el.textContent=value;
+  }
+}
 async function refresh(){
+  if(refreshInFlight) return;
+  refreshInFlight=true;
   try{
     state=await api('/api/status');
     automationBtn.textContent=state.automation_enabled?'ON':'OFF';
@@ -2624,7 +2672,13 @@ async function refresh(){
     strategy.textContent=state.growth.strategy;
     analytics.innerHTML=state.growth.recent.map(x=>'<div class="row"><span>#'+x.video_id+' '+escapeHtml(x.title)+'</span><span class="small">'+x.checkpoint_hours+'h / score '+Number(x.score).toFixed(1)+' / '+x.views+' views</span></div>').join('');
     logs.textContent=state.log_tail;
-  }catch(e){alert(e.message)}
+    lastActivityUpdate=new Date().toLocaleTimeString('ja-JP',{hour12:false});
+    renderActivity(state,false);
+  }catch(e){
+    renderActivity(null,true);
+  }finally{
+    refreshInFlight=false;
+  }
 }
 async function postLibraryVideo(id){
   const mode=(state&&state.privacy)||'private';

@@ -40,6 +40,33 @@ class WebappScriptSyntaxTests(unittest.TestCase):
         for page in ("create", "posts", "settings"):
             self.assertIn(f"showAppPage('{page}')", source)
 
+    def test_activity_view_does_not_report_false_progress_or_stale_idle(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        start = source.index("function activityView(")
+        end = source.index("function renderActivity(", start)
+        js = source[start:end] + """
+const assert = require('node:assert/strict');
+const busy = activityView({current_job:'動画制作',current_job_started_at:'2026-12-14T10:00:00'},false,'10:01:00');
+assert.equal(busy.status,'busy');
+assert.equal(busy.title,'動画制作');
+assert.ok(busy.detail.includes('完了率は未計測'));
+assert.ok(busy.detail.includes('2026-12-14 10:00:00'));
+const idle = activityView({},false,'10:02:00');
+assert.equal(idle.status,'idle');
+assert.ok(idle.detail.includes('外部タスク'));
+const stale = activityView({current_job:'動画制作'},true,'10:01:00');
+assert.equal(stale.status,'stale');
+assert.equal(stale.connection,'状態未更新');
+assert.ok(stale.detail.includes('10:01:00'));
+assert.equal(activityView(null,true,'').status,'stale');
+"""
+        result = subprocess.run([node, "-e", js], capture_output=True,
+                                text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_embedded_dashboard_javascript_parses(self) -> None:
         node = shutil.which("node")
         if not node:

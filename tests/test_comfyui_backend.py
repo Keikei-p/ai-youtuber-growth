@@ -82,6 +82,47 @@ class ComfyUIClientTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "STUDIO_IMAGE_BACKEND"):
                 image_generator.ensure_comfyui_ready()
 
+    def test_first_generation_resolves_backend_after_lazy_start(self) -> None:
+        from unittest.mock import Mock
+        cold = {"selected": None, "configured": "comfyui",
+                "comfyui_status": {"available": False}}
+        ready = {"selected": "comfyui", "configured": "comfyui",
+                 "comfyui_status": {"available": True, "checkpoint_available": True}}
+        fake = SimpleNamespace(ensure_running=Mock())
+        settings = SimpleNamespace(comfyui_auto_start=True,
+                                   comfyui_root="existing-portable", data_dir="data")
+        with (
+            patch.object(image_generator, "settings", settings),
+            patch.object(image_generator, "studio_status", side_effect=[cold, ready]),
+            patch.object(image_generator, "_comfyui_client", return_value=fake),
+            patch.object(image_generator, "_image_batch_active", return_value=False),
+            patch.object(image_generator, "_generate_comfyui",
+                         return_value=("image", "comfyui-sdxl")) as generate,
+        ):
+            preset = SimpleNamespace()
+            self.assertEqual(image_generator._generate("Mirai", preset, seed=42),
+                             ("image", "comfyui-sdxl"))
+        fake.ensure_running.assert_called_once()
+        generate.assert_called_once_with("Mirai", preset, seed=42)
+
+    def test_lazy_start_does_not_accept_missing_checkpoint(self) -> None:
+        from unittest.mock import Mock
+        cold = {"selected": None, "configured": "comfyui",
+                "comfyui_status": {"available": False}}
+        missing = {"selected": None, "configured": "comfyui",
+                   "comfyui_status": {"available": True, "checkpoint_available": False}}
+        settings = SimpleNamespace(comfyui_auto_start=True,
+                                   comfyui_root="existing-portable", data_dir="data")
+        with (
+            patch.object(image_generator, "settings", settings),
+            patch.object(image_generator, "studio_status", side_effect=[cold, missing]),
+            patch.object(image_generator, "_comfyui_client",
+                         return_value=SimpleNamespace(ensure_running=Mock())),
+            patch.object(image_generator, "_image_batch_active", return_value=False),
+            self.assertRaisesRegex(RuntimeError, "checkpoint"),
+        ):
+            image_generator._resolve_backend()
+
     def test_txt2img_workflow_uses_core_sdxl_nodes_and_preset(self) -> None:
         graph = build_sdxl_workflow(
             prompt="Mirai portrait",
