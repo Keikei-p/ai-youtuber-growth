@@ -41,6 +41,23 @@ class ProductRuntimeTests(unittest.TestCase):
         )
         return video_id
 
+    def test_gallery_thumbnail_is_existing_local_raster_only(self) -> None:
+        root = Path(self.tmp.name) / "generated"
+        folder = root / "thumbnails"
+        folder.mkdir(parents=True)
+        local = folder / "video 1.jpg"
+        local.write_bytes(b"fixture")
+        outside = Path(self.tmp.name) / "outside.jpg"
+        outside.write_bytes(b"fixture")
+        bad = folder / "file.html"
+        bad.write_text("fixture", encoding="utf-8")
+        with patch.object(webapp, "GENERATED_ROOT", root):
+            self.assertEqual(webapp._gallery_thumbnail_url(str(local)),
+                             "/studio-assets/thumbnails/video%201.jpg")
+            for path in (outside, bad, folder / "missing.jpg"):
+                self.assertIsNone(webapp._gallery_thumbnail_url(str(path)))
+            self.assertIsNone(webapp._gallery_thumbnail_url(None))
+
     def test_three_video_local_acceptance_never_uploads(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             videos = []
