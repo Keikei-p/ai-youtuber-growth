@@ -99,6 +99,31 @@ assert.equal(galleryCoverUrl('/studio-assets/thumbnails/a.jpg'),'/studio-assets/
         self.assertIn("if(markup!==lastGalleryMarkup)", source)
         self.assertIn("player.removeAttribute('src')", source)
 
+    def test_creator_action_guard_and_layout(self) -> None:
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        self.assertIn('class="creator-intro"', source)
+        self.assertIn('class="creator-advanced"', source)
+        self.assertIn("generate_one_offline", source)
+        self.assertIn("generate_three_offline", source)
+        self.assertIn("studioGuestSelect.dataset.options", source)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        start = source.index("function creatorRequestAllowed(")
+        end = source.index("async function submitCreatorAction(", start)
+        js = source[start:end] + """
+const assert = require('node:assert/strict');
+assert.equal(creatorRequestAllowed({},'idle',false),true);
+assert.equal(creatorRequestAllowed(null,'idle',false),false);
+assert.equal(creatorRequestAllowed({},'stale',false),false);
+assert.equal(creatorRequestAllowed({},'checking',false),false);
+assert.equal(creatorRequestAllowed({},'idle',true),false);
+assert.equal(creatorRequestAllowed({current_job:'busy'},'busy',false),false);
+"""
+        result = subprocess.run([node, "-e", js], capture_output=True,
+                                text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_embedded_dashboard_javascript_parses(self) -> None:
         node = shutil.which("node")
         if not node:
