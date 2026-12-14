@@ -58,6 +58,30 @@ class ProductRuntimeTests(unittest.TestCase):
                 self.assertIsNone(webapp._gallery_thumbnail_url(str(path)))
             self.assertIsNone(webapp._gallery_thumbnail_url(None))
 
+    def test_one_video_local_acceptance_never_uploads(self) -> None:
+        output = Path(self.tmp.name) / "video.mp4"
+        output.write_bytes(b"fixture")
+        videos = [{"id": 1, "output_path": str(output), "quality_passed": True}]
+        with (
+            patch.object(webapp, "execution_mode", return_value="local"),
+            patch.object(webapp, "paid_google_video_unlocked", return_value=False),
+            patch.object(webapp, "run_generation", return_value=videos) as generate,
+        ):
+            result = webapp._run_local_acceptance(1)
+        self.assertTrue(result["passed"])
+        generate.assert_called_once_with(render=True, upload=False, target_override=1)
+
+    def test_one_video_local_acceptance_refuses_invalid_execution(self) -> None:
+        for mode, paid in (("cloud", False), ("local", True)):
+            with (
+                patch.object(webapp, "execution_mode", return_value=mode),
+                patch.object(webapp, "paid_google_video_unlocked", return_value=paid),
+                patch.object(webapp, "run_generation") as generate,
+                self.assertRaises(RuntimeError),
+            ):
+                webapp._run_local_acceptance(1)
+            generate.assert_not_called()
+
     def test_three_video_local_acceptance_never_uploads(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             videos = []
