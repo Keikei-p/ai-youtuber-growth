@@ -16,7 +16,7 @@ from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from ai_client import OllamaClient, text_ai_status
 from automation_health import (
@@ -591,6 +591,24 @@ def _queue_status() -> list[dict]:
     ]
 
 
+def _gallery_thumbnail_url(raw_path: str | None) -> str | None:
+    """Reuse only an existing raster thumbnail under the served asset root."""
+    if not raw_path:
+        return None
+    try:
+        candidate = Path(raw_path).resolve()
+        root = (GENERATED_ROOT / "thumbnails").resolve()
+        candidate.relative_to(root)
+        relative = candidate.relative_to(GENERATED_ROOT.resolve())
+        if candidate.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+            return None
+        if not candidate.is_file():
+            return None
+        return "/studio-assets/" + quote(relative.as_posix(), safe="/")
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 def _video_status() -> list[dict]:
     rows = dashboard_videos(40)
     quality_map: dict[int, dict] = {}
@@ -627,6 +645,7 @@ def _video_status() -> list[dict]:
                     quality_map.get(int(row["id"]), {}).get("passed")
                 ),
                 "has_local_file": file_exists,
+                "thumbnail_url": _gallery_thumbnail_url(row.get("thumbnail_path")),
                 "preview_url": (
                     f"/media/videos/{int(row['id'])}"
                     if file_exists else None
@@ -1735,6 +1754,29 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
 .workspace-chip[data-status="checking"] .workspace-chip-dot{background:var(--app-subtle);box-shadow:none}
 .workspace-chip[data-status="connected"] .workspace-chip-dot{background:var(--app-success)}
 @media(max-width:900px){.activity-panel{padding:11px 12px;gap:9px}.activity-log{min-height:44px;padding:8px 10px}.activity-copy span{font-size:11px}}
+/* Video library: local covers, responsive cards and an independent player. */
+.gallery-toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:18px 0 14px}
+.gallery-toolbar>div{flex:1 1 150px}
+.gallery-toolbar h3{font-size:15px;margin:0 0 5px}
+.gallery-toolbar label{display:grid;gap:5px;color:var(--app-muted);font-size:11px}
+.gallery-search{flex:1 1 200px;min-width:0}
+.gallery-toolbar input,.gallery-toolbar select{width:100%;min-height:42px}
+.video-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start}
+.video-gallery .library-item{min-width:0;padding:0;overflow:hidden}
+.gallery-cover{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:16/9;border:0;border-radius:0;overflow:hidden;background:linear-gradient(145deg,#242c50,#10182b);color:var(--app-muted)}
+.gallery-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gallery-cover-label{position:relative;z-index:1;border-radius:999px;padding:9px 13px;color:white;background:rgba(11,16,32,.85);font-size:12px}
+.gallery-card-body{padding:14px;overflow-wrap:anywhere}
+.video-gallery .library-head{display:block}
+.video-gallery .actions{margin-top:14px}
+.video-gallery .actions button,.video-gallery .linkbtn{min-height:40px;display:inline-flex;align-items:center}
+.gallery-player{width:min(92vw,540px);max-height:90vh;border:1px solid var(--app-border-strong);border-radius:18px;background:var(--app-surface);color:var(--app-text);padding:16px}
+.gallery-player::backdrop{background:rgba(3,7,15,.82)}
+.gallery-player-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.gallery-player-head b{overflow-wrap:anywhere}
+.gallery-player video{display:block;width:100%;max-height:65vh;background:#000;border-radius:12px}
+#galleryPlayerStatus{margin-top:10px}
+@media(max-width:600px){.gallery-toolbar{gap:9px}.gallery-toolbar>div{flex-basis:100%}.gallery-toolbar label{flex:1 1 130px;min-width:0}.gallery-player-head button{min-height:44px}}
 </style>
 </head>
 <body>
@@ -2029,8 +2071,16 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
     <section class="card full">
       <h2>生成ライブラリ</h2>
       <p class="small">完成動画・投稿状況・生成画像をここで確認できます。動画はプレビューを開いた時だけ読み込みます。</p>
-      <h3 style="font-size:14px;margin:16px 0 10px">完成動画</h3>
-      <div id="videos" class="library-list"></div>
+      <div class="gallery-toolbar">
+        <div><h3>完成動画</h3><span id="galleryCount" class="small" aria-live="polite">履歴を取得中</span></div>
+        <label class="gallery-search">動画を検索<input type="search" id="gallerySearch" placeholder="タイトル・動画番号" oninput="renderGallery()"></label>
+        <label>状態で絞り込む<select id="galleryFilter" onchange="renderGallery()">
+          <option value="all">すべて</option><option value="local">PC動画あり</option>
+          <option value="unposted">未投稿</option><option value="posted">投稿済み</option>
+          <option value="attention">要確認</option>
+        </select></label>
+      </div>
+      <div id="videos" class="library-list video-gallery"></div>
       <h3 style="font-size:14px;margin:20px 0 10px">生成画像</h3>
       <div id="libraryImages" class="library-images"></div>
     </section>
@@ -2164,6 +2214,11 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
     </section>
   </div>
 </div>
+<dialog id="galleryPlayer" class="gallery-player" aria-labelledby="galleryPlayerTitle">
+  <div class="gallery-player-head"><b id="galleryPlayerTitle">動画プレビュー</b><button type="button" onclick="document.getElementById('galleryPlayer').close()">閉じる ×</button></div>
+  <video id="galleryPlayback" controls playsinline preload="none"></video>
+  <div class="small" id="galleryPlayerStatus" role="status">ローカル動画</div>
+</dialog>
 
 <script>
 let state=null;
@@ -2569,49 +2624,7 @@ async function refresh(){
       const name=(x.meta&&x.meta.guest_name)?' / '+escapeHtml(x.meta.guest_name):'';
       return '<div class="asset">'+media+'<div class="meta"><b>'+escapeHtml(x.type||'asset')+name+'</b><div class="small">'+escapeHtml(x.backend||'')+' / '+escapeHtml(x.created_at||'')+'</div></div></div>';
     }).join(''):'<div class="small">まだ生成素材がありません。</div>';
-    videos.innerHTML=state.videos.length?state.videos.map(x=>{
-      const local=x.has_local_file
-        ? '<span class="badge ok">PC動画あり</span>'
-        : '<span class="badge">PC動画なし</span>';
-      const yt=x.youtube_video_id
-        ? '<span class="badge ok">YouTube投稿済み</span>'
-        : '<span class="badge">未投稿</span>';
-      const queue=x.scheduled_for
-        ? '<span class="badge">予定 '+escapeHtml(x.scheduled_for)+'</span>'
-        : '';
-      const guest=x.guest_name
-        ? '<span class="badge">Guest '+escapeHtml(x.guest_name)+'</span>'
-        : '';
-      const quality=x.quality_score===null||x.quality_score===undefined
-        ? '<span class="badge">Quality未検査</span>'
-        : '<span class="badge '+(x.quality_passed?'ok':'ng')+'">Quality '+Number(x.quality_score)+'/100 '+(x.quality_passed?'PASS':'FAIL')+'</span>';
-      const err=x.error
-        ? '<div class="small" style="color:#ff9aa8;margin-top:8px">エラー: '+escapeHtml(x.error)+'</div>'
-        : '';
-      const preview=x.preview_url
-        ? '<details><summary>▶ 動画プレビュー</summary><video controls preload="none" src="'+escapeHtml(x.preview_url)+'"></video></details>'
-        : '<div class="small" style="margin-top:10px">ローカル動画はありません。投稿済み動画は自動掃除された可能性があります。</div>';
-      const youtube=x.youtube_video_id
-        ? '<a class="linkbtn" target="_blank" rel="noopener" href="https://youtu.be/'+encodeURIComponent(x.youtube_video_id)+'">YouTubeで開く</a>'
-        : '';
-      const postingNow=state.current_job===('YouTube投稿 #'+x.id)||state.current_job===('YouTube再投稿 #'+x.id);
-      const manualPost=(!x.youtube_video_id)
-        ? '<button class="primary" '+(postingNow?'disabled':'')+' onclick="postLibraryVideo('+x.id+')">'+(postingNow?'投稿中…':'YouTubeへ投稿')+'</button>'
-        : '';
-      const repost=x.youtube_video_id
-        ? '<button '+(postingNow?'disabled':'')+' onclick="repostLibraryVideo('+x.id+')">'+(postingNow?'再投稿中…':'再投稿')+'</button>'
-        : '';
-      const historyCount=(x.upload_history||[]).length;
-      const history=historyCount
-        ? '<span class="badge">投稿履歴 '+historyCount+'回</span>'
-        : '';
-      return '<div class="library-item">'
-        +'<div class="library-head"><div><b>#'+x.id+' '+escapeHtml(x.title)+'</b>'
-        +'<div class="small">'+escapeHtml(x.created_at||'')+' / '+escapeHtml(x.status||'')+' / '+Number(x.views||0)+' views</div></div>'
-        +'<div class="actions">'+manualPost+repost+youtube+'</div></div>'
-        +'<div class="library-meta">'+local+yt+queue+guest+quality+history+'</div>'
-        +err+preview+'</div>';
-    }).join(''):'<div class="small">まだ動画履歴がありません。</div>';
+    renderGallery();
     libraryImages.innerHTML=state.studio_assets.length?state.studio_assets.slice(0,40).map(x=>{
       if(!x.url) return '';
       const label=(x.meta&&x.meta.guest_name)?x.meta.guest_name:(x.meta&&x.meta.expression)?('ミライ '+x.meta.expression):(x.meta&&x.meta.theme)?x.meta.theme:x.type;
@@ -2680,6 +2693,107 @@ async function refresh(){
     refreshInFlight=false;
   }
 }
+let lastGalleryMarkup=null;
+function filterGallery(rows, query, filter){
+  const term=String(query||'').trim().normalize('NFKC').toLowerCase();
+  return (Array.isArray(rows)?rows:[]).filter(row=>{
+    const id=Number(row.id);
+    if(!Number.isSafeInteger(id)||id<=0) return false;
+    const hay=(String(row.title||'')+' #'+id).normalize('NFKC').toLowerCase();
+    if(term&&!hay.includes(term)) return false;
+    if(filter==='local') return Boolean(row.has_local_file);
+    if(filter==='unposted') return !row.youtube_video_id;
+    if(filter==='posted') return Boolean(row.youtube_video_id);
+    if(filter==='attention') return Boolean(row.error)||row.quality_passed===false;
+    return true;
+  });
+}
+function galleryCoverUrl(value){
+  const url=String(value||'');
+  return url.startsWith('/studio-assets/thumbnails/')&&/\.(jpg|jpeg|png|webp)$/i.test(url)?url:'';
+}
+function renderGallery(){
+  if(!state) return;
+  const all=Array.isArray(state.videos)?state.videos:[];
+  const rows=filterGallery(all,document.getElementById('gallerySearch').value,document.getElementById('galleryFilter').value);
+  const markup=rows.length?rows.map(x=>{
+      const local=x.has_local_file
+        ? '<span class="badge ok">PC動画あり</span>'
+        : '<span class="badge">PC動画なし</span>';
+      const yt=x.youtube_video_id
+        ? '<span class="badge ok">YouTube投稿済み</span>'
+        : '<span class="badge">未投稿</span>';
+      const queue=x.scheduled_for
+        ? '<span class="badge">予定 '+escapeHtml(x.scheduled_for)+'</span>'
+        : '';
+      const guest=x.guest_name
+        ? '<span class="badge">Guest '+escapeHtml(x.guest_name)+'</span>'
+        : '';
+      const quality=x.quality_score===null||x.quality_score===undefined
+        ? '<span class="badge">Quality未検査</span>'
+        : '<span class="badge '+(x.quality_passed?'ok':'ng')+'">Quality '+Number(x.quality_score)+'/100 '+(x.quality_passed?'PASS':'FAIL')+'</span>';
+      const err=x.error
+        ? '<div class="small" style="color:#ff9aa8;margin-top:8px">エラー: '+escapeHtml(x.error)+'</div>'
+        : '';
+      const id=Number(x.id);
+      const coverImage=galleryCoverUrl(x.thumbnail_url);
+      const coverMarkup=coverImage?'<img alt="" loading="lazy" decoding="async" src="'+escapeHtml(coverImage)+'">':'';
+      const canPreview=Number.isSafeInteger(id)&&id>0&&x.preview_url==='/media/videos/'+id;
+      const cover=canPreview
+        ? '<button type="button" class="gallery-cover" onclick="openGalleryVideo('+id+')" aria-label="動画 #'+id+' を再生">'+coverMarkup+'<span class="gallery-cover-label">▶ プレビュー</span></button>'
+        : '<div class="gallery-cover">'+coverMarkup+'<span class="gallery-cover-label">PC動画なし</span></div>';
+      const preview=canPreview?'':'<div class="small" style="margin-top:10px">ローカル動画はありません。投稿済み動画は自動掃除された可能性があります。</div>';
+      const youtube=x.youtube_video_id
+        ? '<a class="linkbtn" target="_blank" rel="noopener" href="https://youtu.be/'+encodeURIComponent(x.youtube_video_id)+'">YouTubeで開く</a>'
+        : '';
+      const postingNow=state.current_job===('YouTube投稿 #'+x.id)||state.current_job===('YouTube再投稿 #'+x.id);
+      const manualPost=(!x.youtube_video_id)
+        ? '<button class="primary" '+(postingNow?'disabled':'')+' onclick="postLibraryVideo('+id+')">'+(postingNow?'投稿中…':'YouTubeへ投稿')+'</button>'
+        : '';
+      const repost=x.youtube_video_id
+        ? '<button '+(postingNow?'disabled':'')+' onclick="repostLibraryVideo('+id+')">'+(postingNow?'再投稿中…':'再投稿')+'</button>'
+        : '';
+      const historyCount=(x.upload_history||[]).length;
+      const history=historyCount
+        ? '<span class="badge">投稿履歴 '+historyCount+'回</span>'
+        : '';
+      return '<article class="library-item">'+cover+'<div class="gallery-card-body">'
+        +'<div class="library-head"><b>#'+id+' '+escapeHtml(x.title)+'</b>'
+        +'<div class="small">'+escapeHtml(x.created_at||'')+' / '+escapeHtml(x.status||'')+' / '+Number(x.views||0)+' views</div></div>'
+        +'<div class="library-meta">'+local+yt+queue+guest+quality+history+'</div>'
+        +err+preview+'<div class="actions">'+manualPost+repost+youtube+'</div></div></article>';
+    }).join(''):'<div class="small">'+(all.length?'条件に一致する動画がありません。':'まだ動画履歴がありません。')+'</div>';
+  const count=document.getElementById('galleryCount');
+  const label=rows.length+' / '+all.length+' 件（取得済み履歴・最大40件）';
+  if(count.textContent!==label) count.textContent=label;
+  const list=document.getElementById('videos');
+  if(markup!==lastGalleryMarkup){
+    list.innerHTML=markup;
+    lastGalleryMarkup=markup;
+  }
+}
+
+function openGalleryVideo(id){
+  const item=(state?.videos||[]).find(row=>Number(row.id)===id);
+  if(!item||item.preview_url!=='/media/videos/'+id) return;
+  const dialog=document.getElementById('galleryPlayer');
+  if(dialog.open) return;
+  const player=document.getElementById('galleryPlayback');
+  document.getElementById('galleryPlayerTitle').textContent='#'+id+' '+String(item.title||'');
+  document.getElementById('galleryPlayerStatus').textContent='再生ボタンでローカル動画を再生';
+  player.src=item.preview_url;
+  dialog.showModal();
+}
+document.getElementById('galleryPlayer').addEventListener('close',()=>{
+  const player=document.getElementById('galleryPlayback');
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+});
+document.getElementById('galleryPlayback').addEventListener('error',()=>{
+  if(document.getElementById('galleryPlayer').open)
+    document.getElementById('galleryPlayerStatus').textContent='動画を読み込めませんでした。保存状態を確認してください。';
+});
 async function postLibraryVideo(id){
   const mode=(state&&state.privacy)||'private';
   const labels={private:'非公開',unlisted:'限定公開',public:'公開'};

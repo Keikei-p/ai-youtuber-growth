@@ -67,6 +67,38 @@ assert.equal(activityView(null,true,'').status,'stale');
                                 text=True, encoding="utf-8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_gallery_filter_and_local_cover_validation(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        start = source.index("function filterGallery(")
+        end = source.index("function renderGallery(", start)
+        js = source[start:end] + """
+const assert = require('node:assert/strict');
+const rows = [{id:1,title:'ミライ ABC',has_local_file:true,quality_passed:true},
+{id:2,title:'動物',youtube_video_id:'yt',quality_passed:false},
+{id:3,title:'科学',quality_passed:null},{id:'bad',title:'invalid'}];
+assert.equal(filterGallery(rows,'ＡＢＣ','all')[0].id,1);
+assert.equal(filterGallery(rows,'#2','posted').length,1);
+assert.equal(filterGallery(rows,'','local').length,1);
+assert.equal(filterGallery(rows,'','unposted').length,2);
+assert.deepEqual(filterGallery(rows,'','attention').map(x=>x.id),[2]);
+assert.equal(filterGallery(rows,'none','all').length,0);
+assert.equal(galleryCoverUrl('https://example.com/a.jpg'),'');
+assert.equal(galleryCoverUrl('/studio-assets/thumbnails/a.jpg'),'/studio-assets/thumbnails/a.jpg');
+"""
+        result = subprocess.run([node, "-e", js], capture_output=True,
+                                text=True, encoding="utf-8", timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_gallery_player_is_outside_refreshed_list(self) -> None:
+        source = Path("webapp.py").read_text(encoding="utf-8")
+        self.assertIn('id="galleryPlayer"', source)
+        self.assertIn('id="galleryPlayback"', source)
+        self.assertIn("if(markup!==lastGalleryMarkup)", source)
+        self.assertIn("player.removeAttribute('src')", source)
+
     def test_embedded_dashboard_javascript_parses(self) -> None:
         node = shutil.which("node")
         if not node:
