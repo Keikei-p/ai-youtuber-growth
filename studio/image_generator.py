@@ -277,6 +277,11 @@ def _resolve_backend() -> str:
                 "ComfyUIに指定SDXL checkpointがありません: "
                 + str(comfy.get("checkpoint") or "")
             )
+        # The first request must continue into generation after a successful
+        # lazy startup instead of falling through to the generic backend error.
+        if _image_batch_active():
+            _BATCH_LOCAL.backend = "comfyui"
+        return "comfyui"
     if status["configured"] == "native":
         raise RuntimeError(
             "Mirai Native Image v0の学習済み重みがありません。"
