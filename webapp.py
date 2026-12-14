@@ -262,7 +262,13 @@ def _run_captured(label: str, func) -> dict:
 
 
 def _run_three_video_offline_acceptance() -> dict:
-    """Create three real local videos without invoking any YouTube upload path."""
+    return _run_local_acceptance(3)
+
+
+def _run_local_acceptance(target: int) -> dict:
+    """Create local videos without invoking any YouTube upload path."""
+    if target not in (1, 3):
+        raise ValueError("LOCAL_ACCEPTANCE_INVALID_TARGET")
     if execution_mode() != "local":
         raise RuntimeError(
             "LOCAL_ACCEPTANCE_REQUIRES_LOCAL_EXECUTION; cloud execution is disabled."
@@ -276,7 +282,7 @@ def _run_three_video_offline_acceptance() -> dict:
     results = run_generation(
         render=True,
         upload=False,
-        target_override=3,
+        target_override=target,
     )
     report = []
     for item in results:
@@ -290,11 +296,11 @@ def _run_three_video_offline_acceptance() -> dict:
             "output_path": output_raw,
         })
     passed = (
-        len(report) == 3
+        len(report) == target
         and all(row["output_exists"] and row["quality_passed"] for row in report)
     )
     print(json.dumps({
-        "target": 3,
+        "target": target,
         "generated": len(report),
         "youtube_upload": False,
         "videos": report,
@@ -302,9 +308,9 @@ def _run_three_video_offline_acceptance() -> dict:
     }, ensure_ascii=False, indent=2))
     if not passed:
         raise RuntimeError(
-            "3本ローカル制作テスト未達: 3件すべてのMP4実在と品質PASSが必要です。"
+            f"{target}本ローカル制作テスト未達: {target}件すべてのMP4実在と品質PASSが必要です。"
         )
-    print("THREE_VIDEO_LOCAL_ACCEPTANCE=PASS")
+    print("THREE_VIDEO_LOCAL_ACCEPTANCE=PASS" if target == 3 else "ONE_VIDEO_LOCAL_ACCEPTANCE=PASS")
     return {"passed": True, "videos": report}
 
 
@@ -1777,6 +1783,26 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
 .gallery-player video{display:block;width:100%;max-height:65vh;background:#000;border-radius:12px}
 #galleryPlayerStatus{margin-top:10px}
 @media(max-width:600px){.gallery-toolbar{gap:9px}.gallery-toolbar>div{flex-basis:100%}.gallery-toolbar label{flex:1 1 130px;min-width:0}.gallery-player-head button{min-height:44px}}
+/* Creation workspace — ordinary actions first, configuration on demand. */
+.grid>.card[data-app-page="create"]{order:2}
+.grid>.card[data-app-page="create"]:has(.creator-intro){order:0}
+.creator-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:20px;border:1px solid var(--app-border-strong);border-radius:16px;background:linear-gradient(135deg,rgba(104,88,210,.2),var(--app-surface))}
+.creator-intro h3{margin:8px 0;font-size:21px}
+.creator-intro p{margin:0}
+.creator-commands{display:flex;flex-direction:column;gap:8px;min-width:185px}
+.creator-commands button,.creator-tool button{min-height:44px}
+.creator-feedback{padding:10px 12px;border:1px solid var(--app-border);border-radius:10px;overflow-wrap:anywhere}
+.creator-feedback[data-status="error"]{color:#ffb6b6}
+.creator-advanced{padding:14px;border:1px solid var(--app-border);border-radius:12px;margin:12px 0}
+.creator-advanced summary{cursor:pointer;font-weight:700}
+.creator-advanced[open] summary{margin-bottom:12px}
+.creator-section-title{font-size:15px;margin:22px 0 12px}
+.creator-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.creator-tool{display:grid;gap:10px;min-width:0;border:1px solid var(--app-border);background:var(--app-surface);border-radius:14px;padding:14px}
+.creator-tool h4{margin:0;font-size:15px}
+.creator-tool label{font-size:12px;color:var(--app-muted)}
+.creator-tool select,.creator-tool input{width:100%;min-width:0;min-height:42px}
+@media(max-width:650px){.creator-intro{grid-template-columns:1fr;padding:15px}.creator-commands{min-width:0}}
 </style>
 </head>
 <body>
@@ -2009,6 +2035,12 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
 
     <section class="card full">
       <h2>AIスタジオ</h2>
+      <div class="creator-intro">
+        <div><span class="eyebrow">CREATE / LOCAL</span><h3>動画を制作する</h3><p class="small">台本・音声・映像・品質検査をまとめて実行。ここからのテストはYouTubeへ投稿しません。</p></div>
+        <div class="creator-commands"><button type="button" class="primary" data-creator-action onclick="runCreatorTest(1)">▶ まず1本制作</button><button type="button" data-creator-action onclick="runCreatorTest(3)">3本連続テスト</button><button type="button" onclick="showAppPage('posts'); document.getElementById('videos').scrollIntoView({block:'start'})">制作履歴を見る</button></div>
+      </div>
+      <p id="creatorFeedback" class="creator-feedback small" role="status" aria-live="polite">制作結果は実行状況・ログ・生成ライブラリで確認できます。</p>
+      <details class="creator-advanced"><summary>エンジン接続・詳細設定</summary>
       <div id="studioStatus" class="studio-status small"></div>
       <div id="studioComfyuiStatus" class="studio-status small" style="margin:6px 0 10px"></div>
       <div class="actions" style="margin-bottom:12px">
@@ -2042,7 +2074,11 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
         <br>無料運用ではローカル生成とFFmpegモーションを使用し、有料APIのロック解除は行いません。
       </div>
       <div id="aiVideoStatus" class="small" style="margin:8px 0 12px"></div>
-      <div class="actions" style="margin-top:12px">
+      </details>
+      <h3 class="creator-section-title">素材を個別に作る</h3>
+      <div class="creator-tools">
+      <div class="creator-tool">
+        <h4>ミライ画像</h4><label for="miraiExpression">表情</label>
         <select id="miraiExpression">
           <option value="normal">ミライ通常</option>
           <option value="smile">ミライ笑顔</option>
@@ -2051,20 +2087,25 @@ pre{border:1px solid var(--app-border);background:#0a1120;color:#c7d6f3}
           <option value="thinking">ミライ考え中</option>
           <option value="serious">ミライ真剣</option>
         </select>
-        <button onclick="runStudioMirai()">ミライ画像生成</button>
+        <button data-creator-action onclick="runStudioMirai()">ミライ画像生成</button>
       </div>
-      <div class="actions" style="margin-top:10px">
-        <input id="backgroundTheme" placeholder="背景テーマ 例: 未来の青いスタジオ" style="min-width:260px;flex:1">
-        <button onclick="runStudioBackground()">背景生成</button>
+      <div class="creator-tool">
+        <h4>背景画像</h4><label for="backgroundTheme">背景テーマ</label>
+        <input id="backgroundTheme" placeholder="例: 未来の青いスタジオ">
+        <button data-creator-action onclick="runStudioBackground()">背景生成</button>
       </div>
-      <div class="actions" style="margin-top:10px">
-        <input id="aiVideoPrompt" placeholder="AI動画テスト 例: futuristic blue AI studio" style="min-width:260px;flex:1">
-        <button onclick="runStudioAiVideo()">AI動画を1本テスト</button>
+      <div class="creator-tool">
+        <h4>AI動画素材</h4><label for="aiVideoPrompt">映像の内容</label>
+        <input id="aiVideoPrompt" placeholder="例: futuristic blue AI studio">
+        <button data-creator-action onclick="runStudioAiVideo()">AI動画を1本テスト</button>
       </div>
-      <div class="actions" style="margin-top:10px">
-        <select id="studioGuestSelect" style="min-width:220px"></select>
-        <button onclick="runStudioGuest()">選択ゲスト画像生成</button>
+      <div class="creator-tool">
+        <h4>ゲスト画像</h4><label for="studioGuestSelect">ゲスト選択</label>
+        <select id="studioGuestSelect"></select>
+        <button data-creator-action onclick="runStudioGuest()">選択ゲスト画像生成</button>
       </div>
+      </div>
+      <h3 class="creator-section-title">最近の生成素材</h3>
       <div id="studioAssets" class="studio-grid"></div>
     </section>
 
@@ -2613,7 +2654,13 @@ async function refresh(){
     studioInstallBtn.style.display=(comfyConfigured||state.studio.diffusers_installed)&&!installing?'none':'inline-block';
     studioInstallBtn.disabled=installing;
     studioInstallBtn.textContent=installing?'AIスタジオ導入中…':'AIスタジオをPCへ導入';
-    studioGuestSelect.innerHTML=state.guests.length?state.guests.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join(''):'<option value="">ゲストなし</option>';
+    const guestBefore=studioGuestSelect.value;
+    const guestOptions=state.guests.length?state.guests.map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.name)+'</option>').join(''):'<option value="">ゲストなし</option>';
+    if(studioGuestSelect.dataset.options!==guestOptions){
+      studioGuestSelect.innerHTML=guestOptions;
+      studioGuestSelect.dataset.options=guestOptions;
+      if(Array.from(studioGuestSelect.options).some(o=>o.value===guestBefore)) studioGuestSelect.value=guestBefore;
+    }
     studioAssets.innerHTML=state.studio_assets.length?state.studio_assets.map(x=>{
       const isVideo=(x.type==='ai_video'||x.type==='motion_video'||String(x.url||'').toLowerCase().endsWith('.mp4'));
       const media=x.url
@@ -2961,10 +3008,40 @@ async function resolveApproval(id,approve){
   alert(data.message);
   refresh();
 }
+let creatorRequestPending=false;
+function creatorFeedback(message, error=false){
+  const el=document.getElementById('creatorFeedback');
+  el.textContent=message;
+  el.dataset.status=error?'error':'info';
+}
+function creatorRequestAllowed(snapshot, activityStatus, pending){
+  return Boolean(snapshot)&&activityStatus!=='stale'&&activityStatus!=='checking'&&!pending&&!snapshot.current_job;
+}
+async function submitCreatorAction(body){
+  if(!creatorRequestAllowed(state,document.getElementById('activityPanel').dataset.status,creatorRequestPending)){
+    creatorFeedback('別のWeb処理中、または状態未確認です。更新してから再度お試しください。',true);
+    return;
+  }
+  creatorRequestPending=true;
+  document.querySelectorAll('[data-creator-action]').forEach(btn=>btn.disabled=true);
+  try{
+    const data=await api('/api/action',body);
+    if(!data.ok) throw new Error(data.message||'受付失敗');
+    creatorFeedback('操作要求を送信しました。実行・完了は上部の実行状況とログで確認してください。');
+  }catch(e){creatorFeedback('要求結果を確認できません: '+e.message,true);}
+  finally{
+    creatorRequestPending=false;
+    document.querySelectorAll('[data-creator-action]').forEach(btn=>btn.disabled=false);
+    setTimeout(refresh,500);
+  }
+}
+async function runCreatorTest(count){
+  if(![1,3].includes(count)) return;
+  if(!confirm('このPCで動画を'+count+'本制作します。YouTube投稿は行いません。制作履歴に追加されます。開始しますか？')) return;
+  await submitCreatorAction({action:count===1?'generate_one_offline':'generate_three_offline'});
+}
 async function runStudioMirai(){
-  const data=await api('/api/action',{action:'studio_mirai',expression:miraiExpression.value});
-  alert(data.message);
-  setTimeout(refresh,1000);
+  await submitCreatorAction({action:'studio_mirai',expression:miraiExpression.value});
 }
 async function runThreeVideoOffline(){
   const message='ローカルで動画を3本連続制作します。YouTube投稿は行いません。完成動画3件が履歴に追加され、GPUを連続使用します。開始しますか？';
@@ -2976,14 +3053,13 @@ async function runThreeVideoOffline(){
 async function runStudioBackground(){
   const theme=backgroundTheme.value.trim();
   if(!theme){alert('背景テーマを入力してください');return;}
-  const data=await api('/api/action',{action:'studio_background',theme});
-  alert(data.message);
-  setTimeout(refresh,1000);
+  await submitCreatorAction({action:'studio_background',theme});
 }
 async function runStudioAiVideo(){
   const prompt=aiVideoPrompt.value.trim();
   if(!prompt){alert('AI動画の内容を入力してください');return;}
-  const av=state.ai_video||{};
+  const av=(state&&state.ai_video)||{};
+  if(!state){creatorFeedback('状態を確認してから実行してください。',true);return;}
   const googleVideo=av.backend==='google';
   if(googleVideo && av.cost_safety_locked){
     alert('Google Veoは有料APIのため、現在の無料運用では利用できません。費用ロックを維持します。');
@@ -2997,16 +3073,12 @@ async function runStudioAiVideo(){
     ? 'Google Veoで短い縦動画を1本生成します。有料APIです。実行しますか？'
     : '短いAI動画を1本だけ生成します。GTX 1070では時間がかかる場合があります。実行しますか？';
   if(!confirm(msg)) return;
-  const data=await api('/api/action',{action:'studio_ai_video',prompt});
-  alert(data.message);
-  setTimeout(refresh,1200);
+  await submitCreatorAction({action:'studio_ai_video',prompt});
 }
 async function runStudioGuest(){
   const guestId=Number(studioGuestSelect.value||0);
   if(!guestId){alert('ゲストを選択してください');return;}
-  const data=await api('/api/action',{action:'studio_guest',guest_id:guestId});
-  alert(data.message);
-  setTimeout(refresh,1000);
+  await submitCreatorAction({action:'studio_guest',guest_id:guestId});
 }
 async function toggleUpload(){
   if(!state.auto_upload_enabled && state.privacy==='public' && !confirm('公開設定で自動投稿をONにします。よろしいですか？')) return;
@@ -3807,6 +3879,10 @@ class Handler(BaseHTTPRequestHandler):
                             upload=False,
                             target_override=1,
                         ),
+                    ),
+                    "generate_one_offline": (
+                        "ローカル1本制作テスト（投稿なし）",
+                        lambda: _run_local_acceptance(1),
                     ),
                     "generate_three_offline": (
                         "ローカル3本連続制作テスト（投稿なし）",
